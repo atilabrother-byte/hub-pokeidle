@@ -1,25 +1,28 @@
 // Hub Pokeidle: janela propria para o Multi oficial (pokeidle.io/multi) e um painel local.
-// O app nao clica, nao joga e nao le a pagina do jogo: so abre, mantem aberto e se atualiza.
-const { app, BrowserWindow, WebContentsView, dialog, ipcMain, powerSaveBlocker, shell } = require('electron');
+// O app nao clica nem joga: abre o jogo, le os numeros da tela para o painel e se atualiza.
+const { app, BrowserWindow, Notification, WebContentsView, dialog, ipcMain, powerMonitor, powerSaveBlocker, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const { META, Ritmo, coletar } = require('./leitura');
 
-const GAME = 'https://pokeidle.io/multi';
-const RAIL = 92, STATUS = 32; // menu lateral e barra de baixo (iguais em ui/index.html)
+// HUB_JOGO so existe para testar com uma pagina local, nunca no app instalado.
+const GAME = (!app.isPackaged && process.env.HUB_JOGO) || 'https://pokeidle.io/multi';
+const BARRA = 44; // igual a --barra em ui/index.html
+const LER_MS = 5_000;
 const UPDATE_EVERY_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
+const PARADO_S = 3 * 60;
 
-let win, game, retry, tab = 'jogo', online = null, updateReady = false, quitting = false;
+let win, game, retry, painel = false, contas = [], online = null, updateReady = false, quitting = false;
 
-const startedAt = Date.now();
-const isGame = (url) => { try { return new URL(url).origin === 'https://pokeidle.io'; } catch { return false; } };
+const isGame = (url) => { try { return new URL(url).origin === new URL(GAME).origin; } catch { return false; } };
 const isWeb = (url) => /^https:\/\//i.test(url);
 const openOutside = (url) => { if (isWeb(url)) shell.openExternal(url); };
 
 function layout() {
   const [width, height] = win.getContentSize();
-  game.setBounds({ x: RAIL, y: 0, width: Math.max(0, width - RAIL), height: Math.max(0, height - STATUS) });
-  game.setVisible(tab === 'jogo');
+  game.setBounds({ x: 0, y: BARRA, width, height: Math.max(0, height - BARRA) });
+  game.setVisible(!painel);
 }
 
 function reloadSoon() {
@@ -42,7 +45,8 @@ function guard(contents) {
 
 function create() {
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#33202b', autoHideMenuBar: true, title: 'Hub Pokeidle',
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#0b0b0d', autoHideMenuBar: true, title: 'Hub Pokeidle',
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0b0b0d', symbolColor: '#f4f4f5', height: BARRA - 1 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
   win.removeMenu();
@@ -64,6 +68,10 @@ function create() {
   game.webContents.on('render-process-gone', () => { if (!quitting) { setOnline(false); reloadSoon(); } });
   game.webContents.loadURL(GAME);
 
+  teclas(win.webContents);
+  teclas(game.webContents);
+  setInterval(ler, LER_MS);
+
   win.on('resize', layout);
   layout();
   win.maximize();
@@ -81,11 +89,58 @@ function create() {
 }
 
 const fromPanel = (event) => event.senderFrame === win.webContents.mainFrame;
-const tellPanel = () => win.webContents.send('estado', { version: app.getVersion(), updateReady, online, since: startedAt });
-ipcMain.on('aba', (event, name) => { if (fromPanel(event) && ['jogo', 'painel', 'lives', 'ajuda'].includes(name)) { tab = name; layout(); } });
-ipcMain.on('recarregar', (event) => { if (fromPanel(event)) game.webContents.loadURL(GAME); });
+const tellPanel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META });
+ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
-ipcMain.on('atualizar', (event) => { if (fromPanel(event) && updateReady) { quitting = true; autoUpdater.quitAndInstall(true, true); } });
+const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
+ipcMain.on('atualizar', (event) => { if (fromPanel(event)) instalar(); });
+
+function mostrarPainel(on) {
+  painel = on;
+  layout();
+  (painel ? win : game).webContents.focus();
+  tellPanel();
+}
+
+// F5 recarrega o jogo.
+function teclas(contents) {
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F5') { event.preventDefault(); game.webContents.loadURL(GAME); }
+  });
+}
+
+const ritmo = new Ritmo();
+const parada = new Map(); // nick -> desde quando pede atencao
+const avisar = (title, body) => {
+  const n = new Notification({ title, body });
+  n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); });
+  n.show();
+};
+
+function conferir(antes, agora) {
+  for (const c of contas) {
+    const velha = antes.find((x) => x.nick === c.nick);
+    if (velha?.nivel && velha.nivel < META && c.nivel >= META) avisar(`${c.nick} chegou ao nível ${META}`, 'O PvP ranqueado está liberado nessa conta.');
+    if (!c.nick || c.jogando && !c.atencao) { parada.delete(c.nick); continue; }
+    const p = parada.get(c.nick) ?? { desde: agora, avisou: false };
+    if (!p.avisou && agora - p.desde > 60_000) { p.avisou = true; avisar(`${c.nick} parou`, c.situacao || 'Abra a hub para ver.'); }
+    parada.set(c.nick, p);
+  }
+}
+
+let lendo = false;
+async function ler() {
+  if (lendo || !online || game.webContents.isDestroyed()) return;
+  lendo = true;
+  try {
+    const lidas = await game.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: `(${coletar})()` }]);
+    const agora = Date.now(), antes = contas;
+    contas = lidas.map((c) => ritmo.somar(c, agora));
+    conferir(antes, agora);
+    tellPanel();
+  } catch { /* pagina trocando: le de novo na proxima volta */ } finally { lendo = false; }
+}
 
 function startUpdates() {
   if (!app.isPackaged) return;
@@ -95,6 +150,8 @@ function startUpdates() {
   const check = () => { if (!updateReady) autoUpdater.checkForUpdates().catch(() => {}); };
   check();
   setInterval(check, UPDATE_EVERY_MS);
+  // Instala sozinho quando ninguem mexe no computador; o jogo reabre as contas que estavam abertas.
+  setInterval(() => { if (powerMonitor.getSystemIdleTime() >= PARADO_S) instalar(); }, 30_000);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

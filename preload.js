@@ -1,7 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hub', {
-  aba: (name) => ipcRenderer.send('aba', name),
-  recarregar: () => ipcRenderer.send('recarregar'),
+  painel: (aberto) => ipcRenderer.send('painel', aberto),
   atualizar: () => ipcRenderer.send('atualizar'),
-  aoMudar: (fn) => { ipcRenderer.on('estado', (_e, state) => fn(state)); ipcRenderer.send('estado'); },
+  aoMudar: (fn) => { ipcRenderer.on('estado', (_e, estado) => fn(estado)); ipcRenderer.send('estado'); },
 });

@@ -1,0 +1,45 @@
+/* Cores do tema: mude aqui. --barra tem de ser igual a BARRA em main.js. */
+:root{color-scheme:dark;--barra:44px;--fundo:#0b0b0d;--cartao:#141417;--linha:#27272c;--texto:#f4f4f5;--suave:#a1a1aa;--vermelho:#ee3b30;--ouro:#ffcb3d;--ok:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none}
+[hidden]{display:none!important}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--ouro);outline-offset:-2px}
+
+.barra{position:fixed;inset:0 0 auto;height:var(--barra);display:flex;align-items:center;gap:22px;padding-right:150px;background:var(--fundo);border-bottom:1px solid var(--linha);app-region:drag;white-space:nowrap}
+.barra button{app-region:no-drag}
+#abrir{display:flex;align-items:center;gap:10px;height:100%;padding:0 18px 0 14px;font-weight:600}
+#abrir svg{width:24px;height:24px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+#abrir:hover{background:var(--cartao)}#abrir[aria-expanded=true] svg{transform:rotate(360deg)}
+#fichas{display:flex;gap:26px;overflow:hidden}
+.ficha{display:flex;align-items:center;gap:8px;color:var(--suave)}.ficha b{color:var(--texto);font-weight:600}
+.luz{width:8px;height:8px;border-radius:50%;background:var(--suave);flex:none}.luz.ok{background:var(--ok)}.luz.para{background:var(--vermelho)}
+#evento{margin-left:auto;color:var(--ouro);overflow:hidden;text-overflow:ellipsis}
+#atualizar{background:var(--vermelho);color:#0b0b0d;font-weight:700;padding:5px 14px;border-radius:99px}#atualizar:hover{background:#ff6a60}
+
+#painel{padding:calc(var(--barra) + 40px) 40px 40px;max-width:1500px;margin:auto}
+.topo{margin-bottom:28px}h1{font:600 30px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+#resumo{color:var(--suave);margin-top:4px;font-size:16px}
+#contas{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+.conta{background:var(--cartao);border:1px solid var(--linha);border-radius:18px;padding:24px;display:grid;gap:20px;align-content:start}
+.cabeca{display:flex;gap:20px;align-items:center;min-width:0}.cabeca>div{min-width:0}
+.cabeca h3{font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.onde{color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* A Pokebola de cada conta: o anel enche ate o nivel 150 e o nivel fica no botao do meio. */
+.medidor{width:112px;height:112px;flex:none}
+.medidor .trilho{fill:none;stroke:var(--linha);stroke-width:5}.medidor .anel{fill:none;stroke:var(--ouro);stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
+.medidor text{font:700 21px "Segoe UI Variable Display","Segoe UI",sans-serif;fill:#0b0b0d;text-anchor:middle;dominant-baseline:central}
+.medidor .n4{font-size:16px}.medidor .n5{font-size:13px}
+.parada .medidor{filter:grayscale(1);opacity:.6}
+
+.numeros{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}
+.numeros dt{color:var(--suave);font-size:13px}.numeros dd{margin:0;font-size:20px;font-weight:600}.numeros .ouro{color:var(--ouro)}
+dl{margin:0}
+.rodape{color:var(--suave);font-size:14px;border-top:1px solid var(--linha);padding-top:14px}
+
+#fazer{margin-top:34px}h2{font-size:19px;font-weight:600;margin-bottom:10px}
+#dicas{list-style:none;display:grid;gap:10px}#dicas li{display:flex;gap:12px;align-items:baseline;max-width:90ch}
+#dicas b{font-weight:600}#dicas li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermelho);flex:none;transform:translateY(-1px)}#dicas .bem::before{background:var(--ok)}
+#versao{margin-top:34px;color:var(--suave);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
