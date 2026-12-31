@@ -16,7 +16,7 @@ function tempo(ms) {
 const juntar = (lista) => new Intl.ListFormat('pt-BR').format(lista);
 
 function medidor(c) {
-  const parte = c.nivel ? Math.min(1, c.nivel / estado.meta) : 0, volta = 2 * Math.PI * 53;
+  const parte = c.nivel ? Math.min(1, c.nivel / (c.meta?.meta ?? c.nivel)) : 0, volta = 2 * Math.PI * 53;
   const nivel = c.nivel ? inteiro(c.nivel) : '?';
   return svg('svg', { class: 'medidor', viewBox: '0 0 112 112', role: 'img', 'aria-label': `Nível ${nivel}` },
     svg('circle', { class: 'trilho', cx: 56, cy: 56, r: 53 }),
@@ -36,14 +36,47 @@ function rodape(c) {
   return partes.join(' · ');
 }
 
+// Clicar em "Até o nível X" troca a meta. Vazio volta para a automatica.
+function rotuloMeta(c) {
+  const b = el('button', { type: 'button', className: 'meta', textContent: c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Meta de nível', title: 'Clique para escolher outro nível' });
+  b.onclick = () => {
+    const i = el('input', { className: 'meta-campo', inputMode: 'numeric', value: c.meta?.meta ?? '', ariaLabel: `Meta de nível de ${c.nick}` });
+    let feito = false;
+    const fim = (salvar) => { if (feito) return; feito = true; i.replaceWith(b); if (salvar) hub.meta(c.nick, Number(i.value.replace(/\D/g, '')) || 0); };
+    i.onkeydown = (ev) => { if (ev.key === 'Enter') fim(true); if (ev.key === 'Escape') { ev.stopPropagation(); fim(false); } };
+    i.onblur = () => fim(true);
+    b.replaceWith(i); i.select();
+  };
+  return b;
+}
+
+const tabela = (titulos, linhas) => el('table', { className: 'tabela' }, el('thead', {}, el('tr', {}, ...titulos.map((t) => el('th', { textContent: t })))), el('tbody', {}, ...linhas.map((l) => el('tr', {}, ...l.map((v) => el('td', {}, v))))));
+const sinal = (n) => (n > 0 ? `+${curto(n)}` : curto(n));
+
+function ligas(lista) {
+  const fim = lista[0].fim - Date.now();
+  const semana = (p) => (!p.naReta ? 'abre 24 h antes do fim' : p.jogou ? 'já jogou' : el('span', { className: 'alerta', textContent: 'falta jogar uma' }));
+  const relogio = (p) => (!p.relogio ? 'só a partir de 1.500 PR' : p.urgente ? el('span', { className: 'alerta', textContent: `${p.relogio}, jogue uma` }) : p.relogio);
+  return [tabela(['Conta', 'Liga', 'Pontos', 'Em 24 h', 'Perde PR em', 'Ranqueada para o prêmio'], lista.map((p) => [p.nick, p.liga, `${inteiro(p.pr)} PR`, sinal(p.mudou), relogio(p), semana(p)])),
+    el('p', { className: 'nota', textContent: `A semana fecha em ${tempo(fim)}, no sábado às 23h59 de Brasília.` })];
+}
+
+function resumoNoite(n) {
+  if (!n?.contas.length) return [el('p', { className: 'nota', textContent: 'O resumo começa às 22h e fica pronto às 8h, com a hub aberta.' })];
+  const nivel = (r) => (r.nivelDe == null ? '?' : r.nivelAte > r.nivelDe ? `${inteiro(r.nivelDe)} para ${inteiro(r.nivelAte)}` : `${inteiro(r.nivelAte)}, não subiu`);
+  return [tabela(['Conta', 'Nível', 'Coins', 'Tempo parada'], n.contas.map((r) => [r.nick, nivel(r), r.coins == null ? '?' : sinal(r.coins), r.parada >= 60_000 ? tempo(r.parada) : 'nenhum'])),
+    el('p', { className: 'nota', textContent: n.correndo ? 'Desde as 22h, ainda contando. Coins já descontam o que foi gasto.' : 'Das 22h às 8h. Coins já descontam o que foi gasto.' })];
+}
+
 function cartao(c) {
   const numero = (nome, valor, classe = '') => el('div', {}, el('dt', { textContent: nome }), el('dd', { textContent: valor, className: classe }));
   const n = el('article', { className: 'conta' + (c.jogando && !c.atencao ? '' : ' parada') },
     el('div', { className: 'cabeca' }, medidor(c), el('div', {}, el('h3', { textContent: c.nick || `Conta ${c.vaga}` }),
       el('p', { className: 'onde', textContent: c.jogando && !c.atencao ? c.hunt || c.situacao : c.situacao || 'Fora do jogo' }))));
   if (!c.jogando) return n;
-  const falta = c.nivel >= estado.meta ? ['PvP ranqueado', 'liberado'] : [`Até o nível ${estado.meta}`, c.ate150 ? tempo(c.ate150) : 'medindo'];
-  n.append(el('dl', { className: 'numeros' }, numero(...falta), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'ouro'), numero('XP por hora', ritmo(c.xpHora)), numero('Coins por hora', ritmo(c.coinsHora))));
+  const falta = (m) => (m ? (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo') : 'escolher');
+  n.append(el('dl', { className: 'numeros' }, el('div', {}, el('dt', {}, rotuloMeta(c)), el('dd', { textContent: falta(c.meta) })), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'ouro'), numero('XP por hora', ritmo(c.xpHora)), numero('Coins por hora', ritmo(c.coinsHora))));
+  if (c.alvo) n.append(el('p', { className: 'rodape', textContent: `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}` }));
   const pe = rodape(c);
   if (pe) n.append(el('p', { className: 'rodape', textContent: pe }));
   return n;
@@ -83,7 +116,13 @@ function desenhar(e) {
   $('titulo').textContent = !contas.length ? 'Nenhuma conta aberta' : jogando.length === contas.length ? `${contas.length === 1 ? 'Sua conta está' : `Suas ${contas.length} contas estão`} jogando` : `${jogando.length} de ${contas.length} contas jogando`;
   const soma = (campo) => jogando.some((c) => c[campo] != null) ? jogando.reduce((t, c) => t + (c[campo] ?? 0), 0) : null;
   $('resumo').textContent = contas.length ? `Somando tudo: Coins ${curto(contas.reduce((t, c) => t + (c.coins ?? 0), 0))}${soma('xpHora') == null ? '' : `, XP por hora ${curto(soma('xpHora'))}`}` : '';
-  $('contas').replaceChildren(...contas.map(cartao));
+  if (!document.querySelector('.meta-campo')) $('contas').replaceChildren(...contas.map(cartao)); // nao apaga o que ele esta digitando
+  $('pvp').hidden = !e.pvp?.length;
+  if (e.pvp?.length) $('ligas').replaceChildren(...ligas(e.pvp));
+  $('noites').replaceChildren(...resumoNoite(e.noite));
+  $('discord-forma').hidden = e.discord;
+  $('discord-desligar').hidden = !e.discord;
+  $('discord-texto').textContent = e.discord ? 'Ligado. Quando uma conta parar por mais de 1 minuto, chega uma mensagem no seu Discord.' : 'Receba no celular quando uma conta parar. Só saem o nome da conta e o motivo.';
   $('dicas').replaceChildren(...dicas(contas));
   $('com-windows').checked = e.comWindows;
   const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -94,5 +133,12 @@ function desenhar(e) {
 $('abrir').onclick = () => hub.painel(!estado.painel);
 addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel) hub.painel(false); });
 $('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
+$('discord-forma').onsubmit = async (ev) => {
+  ev.preventDefault();
+  $('discord-erro').textContent = '';
+  const r = await hub.discord('ligar', $('discord-link').value);
+  if (r.erro) $('discord-erro').textContent = r.erro; else $('discord-link').value = '';
+};
+$('discord-desligar').onclick = () => hub.discord('desligar');
 $('atualizar').onclick = () => hub.atualizar();
 hub.aoMudar(desenhar);

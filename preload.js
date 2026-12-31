@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hub', {
   painel: (aberto) => ipcRenderer.send('painel', aberto),
   comWindows: (ligado) => ipcRenderer.send('com-windows', ligado),
+  meta: (nick, nivel) => ipcRenderer.send('meta', nick, nivel),
+  discord: (acao, link) => ipcRenderer.invoke('discord', acao, link),
   atualizar: () => ipcRenderer.send('atualizar'),
   cofre: (acao, dado) => ipcRenderer.invoke('cofre', acao, dado),
   aoTravar: (fn) => ipcRenderer.on('cofre-travou', () => fn()),

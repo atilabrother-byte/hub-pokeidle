@@ -4,6 +4,9 @@ const ESPERA_MS = 60_000, GUARDAR_MS = 24 * 3_600_000;
 class Paradas {
   constructor() { this.abertas = new Map(); this.lista = []; }
 
+  // Ao reabrir a hub: o que estava em aberto termina na ultima vez que ela viu as contas.
+  carregar(lista, visto) { if (Array.isArray(lista)) this.lista = lista.map((p) => ({ ...p, ate: p.ate ?? Math.max(p.de, visto ?? p.de) })); }
+
   // Devolve as contas que acabaram de completar 1 minuto paradas (para avisar uma vez so).
   somar(contas, agora) {
     const avisar = [];

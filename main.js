@@ -1,8 +1,11 @@
 // Hub Pokeidle: janela propria para o Multi oficial (pokeidle.io/multi) e um painel local.
 // O app nao clica nem joga: abre o jogo, le os numeros da tela para o painel e se atualiza.
-const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ipcMain, powerMonitor, powerSaveBlocker, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ipcMain, net, powerMonitor, powerSaveBlocker, safeStorage, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const fs = require('fs');
 const path = require('path');
+const { Discord } = require('./discord');
+const { Historico, noite } = require('./historico');
 const { Paradas } = require('./paradas');
 const { Cofre } = require('./cofre');
 const { separar } = require('./colar');
@@ -110,7 +113,7 @@ ipcMain.on('com-windows', (event, on) => {
 });
 
 const fromPanel = (event) => event.senderFrame === win.webContents.mainFrame;
-const tellPanel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows() });
+const tellPanel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), ...tela, discord: !!discord?.ligado });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
@@ -205,6 +208,39 @@ function teclas(contents) {
 
 const ritmo = new Ritmo();
 const paradas = new Paradas();
+const tela = { pvp: [], noite: null };
+const arquivo = (nome) => path.join(app.getPath('userData'), nome);
+const gravar = (nome, dados) => { fs.writeFileSync(arquivo(`${nome}.novo`), dados, { mode: 0o600 }); fs.renameSync(arquivo(`${nome}.novo`), arquivo(nome)); };
+const lerJson = (nome) => { try { return JSON.parse(fs.readFileSync(arquivo(nome), 'utf8')) ?? {}; } catch { return {}; } };
+let historico, metas, discord;
+function abrirGuardados() {
+  const h = lerJson('historico.json');
+  historico = new Historico(h);
+  paradas.carregar(h.paradas, historico.amostras.at(-1)?.t);
+  metas = lerJson('metas.json');
+  discord = new Discord({
+    ler: () => (fs.existsSync(arquivo('discord.cofre')) ? safeStorage.decryptString(fs.readFileSync(arquivo('discord.cofre'))) : ''),
+    gravar: (link) => gravar('discord.cofre', safeStorage.encryptString(link)),
+    apagar: () => fs.rmSync(arquivo('discord.cofre'), { force: true }),
+  }, (url, opcoes) => net.fetch(url, opcoes));
+}
+function salvarHistorico() { try { gravar('historico.json', JSON.stringify({ ...historico.dados(), paradas: paradas.lista })); } catch { /* disco cheio ou ocupado: tenta na proxima */ } }
+
+ipcMain.on('meta', (event, nick, nivel) => {
+  if (!fromPanel(event) || typeof nick !== 'string') return;
+  if (Number.isSafeInteger(nivel) && nivel > 1 && nivel <= 99_999) metas[nick] = nivel; else delete metas[nick];
+  try { gravar('metas.json', JSON.stringify(metas)); } catch { /* vale ate fechar */ }
+  ler();
+});
+ipcMain.handle('discord', async (event, acao, link) => {
+  if (!fromPanel(event)) return { erro: 'Não permitido.' };
+  try {
+    if (acao === 'desligar') return discord.desligar();
+    if (acao !== 'ligar') return { erro: 'Não permitido.' };
+    if (!safeStorage.isEncryptionAvailable()) return { erro: 'O Windows não liberou a proteção dos dados. Reinicie o computador e tente de novo.' };
+    return await discord.ligar(link);
+  } catch { return { erro: 'Não consegui guardar o link neste computador.' }; } finally { tellPanel(); }
+});
 const avisar = (title, body) => {
   const n = new Notification({ title, body });
   n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); });
@@ -214,21 +250,37 @@ const avisar = (title, body) => {
 function conferir(antes, agora) {
   for (const c of contas) {
     const velha = antes.find((x) => x.nick === c.nick);
-    if (velha?.nivel && velha.nivel < META && c.nivel >= META) avisar(`${c.nick} chegou ao nível ${META}`, 'O PvP ranqueado está liberado nessa conta.');
+    const meta = velha?.meta?.meta;
+    if (meta && velha.nivel < meta && c.nivel >= meta) avisar(`${c.nick} chegou ao nível ${meta.toLocaleString('pt-BR')}`, meta === META ? 'O PvP ranqueado está liberado nessa conta.' : 'Meta batida.');
   }
-  for (const c of paradas.somar(contas, agora)) avisar(`${c.nick} parou`, c.situacao || 'Abra a hub para ver.');
+  for (const c of paradas.somar(contas, agora)) {
+    avisar(`${c.nick} parou`, c.situacao || 'Abra a hub para ver.');
+    discord.parou(c.nick, c.situacao || 'saiu do jogo');
+  }
+  discord.andar();
+  const nova = historico.somar(contas, agora), pvp = historico.pvp(contas, agora);
+  for (const [titulo, texto] of pvp.avisar) avisar(titulo, texto);
+  tela.pvp = pvp.lista;
+  if (nova) { const n = noite(agora); tela.noite = { ...n, contas: historico.resumo(n.de, n.ate) }; }
+  if (nova || pvp.avisar.length) salvarHistorico();
   // Todas fora ha 5 minutos e ninguem no computador: abre a pagina de novo, no maximo a cada 30 minutos.
   if (paradas.todasForaHa(contas, agora) > FORA_MS && ninguem() && agora - recarregou > RECARREGAR_MS) { recarregou = agora; game.webContents.loadURL(GAME); }
 }
 
 let lendo = false;
 async function ler() {
-  if (lendo || !online || game.webContents.isDestroyed()) return;
+  if (lendo || online === null || game.webContents.isDestroyed()) return;
+  if (!online) { // o jogo nao abre: as contas contam como paradas
+    contas = contas.map((c) => ({ ...c, jogando: false, atencao: false, situacao: 'sem conexão com o jogo' }));
+    conferir(contas, Date.now());
+    tellPanel();
+    return;
+  }
   lendo = true;
   try {
     const lidas = await game.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: `(${coletar})()` }]);
     const agora = Date.now(), antes = contas;
-    contas = lidas.map((c) => ritmo.somar(c, agora));
+    contas = lidas.map((c) => ritmo.somar(c, agora, metas[c.nick]));
     conferir(antes, agora);
     tellPanel();
   } catch { /* pagina trocando: le de novo na proxima volta */ } finally { lendo = false; }
@@ -253,6 +305,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.setAppUserModelId('app.hubpokeidle.desktop');
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('before-quit', () => { if (historico) salvarHistorico(); });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); create(); startUpdates(); });
+  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); abrirGuardados(); create(); startUpdates(); });
 }

@@ -1,5 +1,21 @@
 // Leitura das contas: so le o que ja esta escrito na tela do jogo. Nao clica nem envia nada.
 const META = 150; // o PvP ranqueado abre neste nivel
+const TETO_BOOST = 3000, MULT = 500, MULT_DEPOIS = 10; // Boost dos Atrasados: x500 ate o 3.000, x10 dali ao alvo
+
+const multiplicador = (nivel, boost) => (boost && nivel < boost ? (nivel < TETO_BOOST ? MULT : MULT_DEPOIS) : 1);
+
+// Tempo ate um nivel no ritmo de agora, contando que o Boost enfraquece no 3.000 e acaba no alvo.
+function tempoAte(meta, nivel, xpTotal, xpHora, boost) {
+  if (!(meta > nivel) || xpTotal == null || !(xpHora > 0)) return null;
+  const base = xpHora / multiplicador(nivel, boost);
+  const degraus = [...new Set([boost > nivel ? Math.min(TETO_BOOST, boost) : 0, boost || 0, meta])].filter((n) => n > nivel && n <= meta).sort((a, b) => a - b);
+  let horas = 0, xp = xpTotal, n = nivel;
+  for (const d of degraus) { horas += (xpAte(d) - xp) / (base * multiplicador(n, boost)); xp = xpAte(d); n = d; }
+  return horas * 3_600_000;
+}
+
+// Sem meta escolhida: 150, depois o 3.000 e o alvo do Boost, se houver.
+const metaDe = (nivel, boost, escolhida) => (escolhida > nivel ? escolhida : nivel < META ? META : boost > nivel ? (nivel < TETO_BOOST ? Math.min(TETO_BOOST, boost) : boost) : null);
 
 // XP de um nivel para o seguinte; confere com a barra que o jogo mostra.
 const xpDoNivel = (n) => 50 * n * n - 150 * n + 200;
@@ -47,6 +63,9 @@ function coletar() {
         return l && { situacao: [...l.classList].find((k) => k.startsWith(`${p}-`))?.slice(3) ?? '', ate: Number(l.dataset[`${p}Fim`]) || 0 };
       };
       c.lives = { Twitch: live('twitch', 'tw'), Kick: live('kick', 'kk') };
+      c.boostTexto = texto(d, '#tr-ativos .atrasados .tr-ativo-valor');
+      const rank = d.querySelector('#tr-rank-box:not(.sem-rank)');
+      c.pvp = rank ? { liga: texto(rank, '#tr-rank-nome'), pr: texto(rank, '#tr-rank-pr').replace(/[^\d]/g, ''), relogio: texto(rank, '#tr-rank-decai:not(.hidden)').replace(/^\D+/, ''), urgente: !!rank.querySelector('#tr-rank-decai.urgente:not(.hidden)') } : null;
       c.autos = [...d.querySelectorAll('#auto-corpo [data-am-abrir]')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('.am-vit-nome')?.textContent.trim() ?? '', ligada: e.dataset.luz === 'on' }));
       c.estoque = [...d.querySelectorAll('#auto-itens .am-tem')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('small')?.textContent.trim() ?? '', n: e.querySelector('b')?.textContent.trim() ?? '' }));
       const faixa = d.querySelector('#evento-faixa:not(.hidden)');
@@ -63,12 +82,15 @@ const JANELA_MS = 15 * 60_000, MINIMO_MS = 60_000;
 class Ritmo {
   constructor() { this.medidas = new Map(); }
 
-  somar(c, agora) {
+  somar(c, agora, escolhida) {
     const nivel = inteiro(c.nivel), coins = inteiro(c.coins), xp = lerXp(c.xpDica, nivel);
-    const saida = { ...c, nivel, coins, xp, xpHora: null, coinsHora: null, ate150: null };
+    const saida = { ...c, nivel, coins, xp, xpHora: null, coinsHora: null };
+    saida.boost = inteiro(/([\d.,]+)\s*$/.exec(c.boostTexto ?? '')?.[1]);
+    saida.pvp = c.pvp && c.pvp.pr ? { ...c.pvp, pr: Number(c.pvp.pr) } : null;
     if (!c.jogando || !c.nick || !nivel) return saida;
-    const lista = (this.medidas.get(c.nick) ?? []).filter((m) => agora - m.t <= JANELA_MS);
-    lista.push({ t: agora, xp: xp?.total ?? null, coins });
+    const mult = multiplicador(nivel, saida.boost); // Boost mudou: o ritmo antigo nao vale mais
+    const lista = (this.medidas.get(c.nick) ?? []).filter((m) => agora - m.t <= JANELA_MS && m.mult === mult);
+    lista.push({ t: agora, mult, xp: xp?.total ?? null, coins });
     this.medidas.set(c.nick, lista);
     const ritmo = (campo) => {
       const validas = lista.filter((m) => m[campo] !== null);
@@ -77,9 +99,12 @@ class Ritmo {
     };
     saida.xpHora = ritmo('xp');
     saida.coinsHora = ritmo('coins');
-    if (nivel < META && xp?.total != null && saida.xpHora > 0) saida.ate150 = (xpAte(META) - xp.total) / saida.xpHora * 3_600_000;
+    const ate = (meta) => ({ meta, tempo: tempoAte(meta, nivel, xp?.total, saida.xpHora, saida.boost) });
+    const meta = metaDe(nivel, saida.boost, escolhida);
+    saida.meta = meta && ate(meta);
+    saida.alvo = saida.boost > nivel && saida.boost !== meta ? ate(saida.boost) : null;
     return saida;
   }
 }
 
-module.exports = { META, Ritmo, coletar, inteiro, lerXp, xpAte, xpDoNivel };
+module.exports = { META, metaDe, tempoAte, Ritmo, coletar, inteiro, lerXp, xpAte, xpDoNivel };

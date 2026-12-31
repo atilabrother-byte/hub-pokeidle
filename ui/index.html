@@ -16,11 +16,18 @@
   <div id="tela-contas" role="tabpanel">
   <div class="topo"><h1 id="titulo"></h1><p id="resumo"></p></div>
   <section id="contas" aria-label="Contas"></section>
+  <section id="pvp" hidden><h2>PvP ranqueado</h2><div id="ligas"></div></section>
   <section id="fazer"><h2>O que fazer agora</h2><ul id="dicas"></ul></section>
+  <section id="resumo-noite"><h2>Resumo da noite</h2><div id="noites"></div></section>
   <section id="noite"><h2>Farm 24 horas</h2>
     <label class="chave"><input type="checkbox" id="com-windows" role="switch"><span>Abrir a hub junto com o Windows</span></label>
     <p>Com a hub aberta, o computador não suspende sozinho. Pode minimizar, bloquear ou deixar a tela apagar. Não use Suspender nem feche a hub.</p>
     <ul id="paradas"></ul></section>
+  <section id="discord"><h2>Aviso no Discord</h2>
+    <p id="discord-texto"></p>
+    <form id="discord-forma"><label for="discord-link">Link do webhook</label><div class="acoes"><input id="discord-link" type="password" autocomplete="off" spellcheck="false"><button class="forte">Ligar aviso</button></div></form>
+    <button id="discord-desligar" class="link" type="button">Desligar aviso</button>
+    <p id="discord-erro" class="erro" role="alert"></p></section>
   <p id="versao"></p>
   </div>
   <div id="tela-acessos" role="tabpanel" hidden></div>
