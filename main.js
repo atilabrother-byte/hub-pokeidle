@@ -1,6 +1,6 @@
 // Hub Pokeidle: janela propria para o Multi oficial (pokeidle.io/multi) e um painel local.
 // O app nao clica, nao joga e nao le a pagina do jogo: so abre, mantem aberto e se atualiza.
-const { app, BrowserWindow, WebContentsView, ClipboardItem, clipboard, dialog, ipcMain, powerSaveBlocker, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, dialog, ipcMain, powerSaveBlocker, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 
@@ -84,14 +84,6 @@ const fromPanel = (event) => event.senderFrame === win.webContents.mainFrame;
 const tellPanel = () => win.webContents.send('estado', { version: app.getVersion(), updateReady, online, since: startedAt });
 ipcMain.on('aba', (event, name) => { if (fromPanel(event) && ['jogo', 'painel', 'lives', 'ajuda'].includes(name)) { tab = name; layout(); } });
 ipcMain.on('recarregar', (event) => { if (fromPanel(event)) game.webContents.loadURL(GAME); });
-// So a imagem da tela, copiada quando o jogador clica. Nada sai do computador por aqui.
-ipcMain.handle('print', async (event) => {
-  if (!fromPanel(event)) return false;
-  const image = await game.webContents.capturePage();
-  if (image.isEmpty()) return false;
-  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([image.toPNG()], { type: 'image/png' }) })]);
-  return true;
-});
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 ipcMain.on('atualizar', (event) => { if (fromPanel(event) && updateReady) { quitting = true; autoUpdater.quitAndInstall(true, true); } });
 

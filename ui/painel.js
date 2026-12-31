@@ -27,7 +27,6 @@ const tabs=document.querySelectorAll('nav [data-aba]');
 function openTab(name){for(const b of tabs)b.setAttribute('aria-current',String(b.dataset.aba===name));for(const id of ['painel','lives','ajuda'])$(id).hidden=name!==id;hub.aba(name)}
 for(const b of tabs)b.onclick=()=>openTab(b.dataset.aba);
 $('reload').onclick=()=>{openTab('jogo');hub.recarregar()};
-$('print').onclick=async()=>{const b=$('print');openTab('jogo');await new Promise(r=>setTimeout(r,400));const ok=await hub.print().catch(()=>false);b.textContent=ok?'Copiado: cole com Ctrl + V':'Não deu certo, tente de novo';setTimeout(()=>b.textContent='Print para o Claude',4000)};
 $('update').onclick=()=>hub.atualizar();
 let since=0;const upt=()=>{const m=Math.floor((Date.now()-since)/6e4);$('uptime').textContent=since?`Hub aberta há ${m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'}`:''};setInterval(upt,3e4);
 hub.aoMudar(e=>{since=e.since;upt();$('online').textContent=e.online===null?'Abrindo o jogo':e.online?'● Página do jogo aberta':'● Sem conexão, tentando de novo';$('online').className=e.online===false?'bad':e.online?'ok':'';$('ver').textContent='v'+e.version;$('update').hidden=!e.updateReady});
