@@ -63,6 +63,29 @@ function coletar() {
         return l && { situacao: [...l.classList].find((k) => k.startsWith(`${p}-`))?.slice(3) ?? '', ate: Number(l.dataset[`${p}Fim`]) || 0 };
       };
       c.lives = { Twitch: live('twitch', 'tw'), Kick: live('kick', 'kk') };
+      // Nome e nivel dos 5 da equipe, na ordem; o cartao grande e quem esta em campo.
+      c.time = [...d.querySelectorAll('#time > *')].map((p) => ({ texto: texto(p, '.pl-nome, .ativo-nome').replace(/\s+/g, ' '), nv: texto(p, '.pl-lv'), campo: p.id === 'ativo-card' })).filter((p) => p.nv);
+      c.bonus = [...d.querySelectorAll('#tr-ativos .tr-ativo:not(.vip):not(.twitch):not(.kick) .tr-ativo-tempo[data-ate]')].map((b) => ({ nome: texto(b.parentElement, '.tr-ativo-nome').replace(/\s+/g, ' '), ate: Number(b.dataset.ate) || 0 }));
+      const dia = d.querySelector('#cena-dia-tipo:not(.hidden)');
+      c.tipoDia = dia?.title ?? '';
+      const passe = d.querySelector('#btn-passe'), votar = d.querySelector('#btn-votar');
+      c.pendente = { passe: !!passe?.classList.contains('tem-premio'), voto: !!votar?.classList.contains('tem-voto') };
+      // O registro da cena guarda so 6 linhas, entao um observador junta os shinies entre uma leitura e outra.
+      const log = d.querySelector('#hud-log'), vistos = (globalThis.deckVistos ??= new WeakMap());
+      if (log) {
+        if (!vistos.has(log)) {
+          const novos = [];
+          vistos.set(log, novos);
+          new MutationObserver((ms) => { for (const m of ms) for (const no of m.addedNodes) if (/SHINY/i.test(no.textContent) && novos.length < 20) novos.push(no.textContent.trim()); }).observe(log, { childList: true });
+        }
+        c.achados = vistos.get(log).splice(0);
+      }
+      // Anuncio de item raro aparece para o servidor todo: so vale quando o nome e o desta conta.
+      for (const a of ['lendario', 'drop']) {
+        const caixa = d.querySelector(`#${a}-anuncio:not(.hidden)`);
+        const que = texto(caixa, a === 'drop' ? '#drop-anuncio-item' : '#lendario-anuncio-poke');
+        if (que && texto(caixa, `#${a}-anuncio-jogador`) === c.nick) (c.achados ??= []).push(que);
+      }
       c.boostTexto = texto(d, '#tr-ativos .atrasados .tr-ativo-valor');
       const rank = d.querySelector('#tr-rank-box:not(.sem-rank)');
       c.pvp = rank ? { liga: texto(rank, '#tr-rank-nome'), pr: texto(rank, '#tr-rank-pr').replace(/[^\d]/g, ''), relogio: texto(rank, '#tr-rank-decai:not(.hidden)').replace(/^\D+/, ''), urgente: !!rank.querySelector('#tr-rank-decai.urgente:not(.hidden)') } : null;
@@ -86,9 +109,11 @@ class Ritmo {
     const nivel = inteiro(c.nivel), coins = inteiro(c.coins), xp = lerXp(c.xpDica, nivel);
     const saida = { ...c, nivel, coins, xp, xpHora: null, coinsHora: null };
     saida.boost = inteiro(/([\d.,]+)\s*$/.exec(c.boostTexto ?? '')?.[1]);
+    saida.mult = multiplicador(nivel, saida.boost);
+    saida.time = (c.time ?? []).map((p) => ({ nome: p.texto.replace(/\s*Nv\.?\s*[\d.]+.*$/, ''), nivel: inteiro(p.nv.replace(/^\D+/, '')), campo: p.campo }));
     saida.pvp = c.pvp && c.pvp.pr ? { ...c.pvp, pr: Number(c.pvp.pr) } : null;
     if (!c.jogando || !c.nick || !nivel) return saida;
-    const mult = multiplicador(nivel, saida.boost); // Boost mudou: o ritmo antigo nao vale mais
+    const mult = saida.mult; // Boost mudou: o ritmo antigo nao vale mais
     const lista = (this.medidas.get(c.nick) ?? []).filter((m) => agora - m.t <= JANELA_MS && m.mult === mult);
     lista.push({ t: agora, mult, xp: xp?.total ?? null, coins });
     this.medidas.set(c.nick, lista);

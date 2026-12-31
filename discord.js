@@ -10,7 +10,7 @@ class Discord {
   get ligado() { return !!this.link; }
 
   async postar(link, content) {
-    const r = await this.enviar(link, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'Hub Pokeidle', content: content.slice(0, 300), allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(15_000) });
+    const r = await this.enviar(link, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'Deck Pokeidle', content: content.slice(0, 300), allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(15_000) });
     return r.status;
   }
 

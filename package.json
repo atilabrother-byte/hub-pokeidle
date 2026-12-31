@@ -1,9 +1,9 @@
 {
   "name": "hub-pokeidle",
-  "productName": "Hub Pokeidle",
-  "version": "2.4.0",
-  "description": "Hub nao oficial para as suas 4 contas do pokeidle.io",
-  "author": "Hub Pokeidle",
+  "productName": "Deck Pokeidle",
+  "version": "3.0.0",
+  "description": "Deck nao oficial para as suas contas do pokeidle.io",
+  "author": "Deck Pokeidle",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -21,6 +21,8 @@
       "paradas.js",
       "historico.js",
       "discord.js",
+      "agenda.js",
+      "diario.js",
       "preload.js",
       "ui/**"
     ],
@@ -33,7 +35,7 @@
       "perMachine": false,
       "createDesktopShortcut": "always",
       "runAfterFinish": true,
-      "artifactName": "Instalar-Hub-Pokeidle.exe"
+      "artifactName": "Instalar-Deck-Pokeidle.exe"
     },
     "electronLanguages": [
       "pt-BR",

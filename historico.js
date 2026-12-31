@@ -49,7 +49,7 @@ class Historico {
     return true;
   }
 
-  // O que cada conta ganhou no periodo e quanto tempo ficou parada (hub fechada tambem e parada).
+  // O que cada conta ganhou no periodo e quanto tempo ficou parada (Deck fechado tambem e parada).
   resumo(de, ate) {
     const porNick = Map.groupBy(this.amostras.filter((a) => a.t >= de && a.t <= ate), (a) => a.n);
     return [...porNick].map(([nick, v]) => {

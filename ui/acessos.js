@@ -5,14 +5,7 @@
   const COMO = { email: 'E-mail e senha', google: 'Google, sem senha', outro: 'Outro' };
   let aviso = null;
 
-  function aba(acessos) {
-    if (!acessos) hub.cofre('travar');
-    $('aba-contas').setAttribute('aria-selected', String(!acessos));
-    $('aba-acessos').setAttribute('aria-selected', String(acessos));
-    $('tela-contas').hidden = acessos;
-    tela.hidden = !acessos;
-    if (acessos) entrada(); else tela.replaceChildren();
-  }
+  addEventListener('aba', ({ detail }) => { if (detail === 'acessos') entrada(); else { hub.cofre('travar'); tela.replaceChildren(); } });
 
   async function pedir(acao, dado) {
     const r = await hub.cofre(acao, dado);
@@ -119,7 +112,6 @@
   }
   let ultimo = 0;
 
-  $('aba-contas').onclick = () => aba(false);
-  $('aba-acessos').onclick = () => aba(true);
   hub.aoTravar(() => { if (!tela.hidden) entrada(); });
 }
+hub.aoMudar(desenhar);

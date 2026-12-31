@@ -1,62 +1,97 @@
 /* Cores do tema: mude aqui. --barra tem de ser igual a BARRA em main.js. */
-:root{color-scheme:dark;--barra:44px;--fundo:#0b0b0d;--cartao:#141417;--linha:#27272c;--texto:#f4f4f5;--suave:#a1a1aa;--vermelho:#ee3b30;--ouro:#ffcb3d;--ok:#4ade80}
+:root{color-scheme:dark;--barra:44px;--fundo:#0b0b0d;--cartao:#151518;--dentro:#1e1e23;--linha:#2a2a30;--texto:#f0f0f2;--suave:#a6a6b0;--vermelho:#ee3b30;--ouro:#ffcb3d;--ok:#4ade80;--sai:cubic-bezier(.2,.8,.2,1)}
+.cor0{--cor:#ee3b30}.cor1{--cor:#ffcb3d}.cor2{--cor:#5aa9ff}.cor3{--cor:#5fd38a}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none}
-[hidden]{display:none!important}
-h1,h2,h3,p,ul{margin:0;padding:0}
+body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none;overflow-x:hidden}
+[hidden]{display:none!important}body>svg{position:absolute}
+h1,h2,h3,p,ul,dl,figure{margin:0;padding:0}ul{list-style:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 :focus-visible{outline:2px solid var(--ouro);outline-offset:-2px}
+::-webkit-scrollbar{width:12px}::-webkit-scrollbar-thumb{background:#3a3a42;border:3px solid var(--fundo);border-radius:99px}
 
-.barra{position:fixed;inset:0 0 auto;height:var(--barra);display:flex;align-items:center;gap:22px;padding-right:150px;background:var(--fundo);border-bottom:1px solid var(--linha);app-region:drag;white-space:nowrap}
+.barra{position:fixed;inset:0 0 auto;z-index:2;height:var(--barra);display:flex;align-items:center;gap:22px;padding-right:150px;background:var(--fundo);border-bottom:1px solid var(--linha);app-region:drag;white-space:nowrap}
 .barra button{app-region:no-drag}
 #abrir{display:flex;align-items:center;gap:10px;height:100%;padding:0 18px 0 14px;font-weight:600}
-#abrir svg{width:24px;height:24px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-#abrir:hover{background:var(--cartao)}#abrir[aria-expanded=true] svg{transform:rotate(360deg)}
+#abrir svg{width:24px;height:24px;transition:transform .45s var(--sai)}
+#abrir:hover{background:var(--cartao)}#abrir:hover svg{transform:rotate(-18deg)}#abrir[aria-expanded=true] svg{transform:rotate(360deg)}
+.barra nav{display:flex;height:100%}
+.barra nav button{position:relative;padding:0 16px;color:var(--suave);font-weight:600}.barra nav button:hover,.barra nav [aria-selected=true]{color:var(--texto)}
+.barra nav button::after{content:"";position:absolute;inset:auto 14px 0;height:3px;border-radius:3px 3px 0 0;background:var(--vermelho);transform:scaleX(0);transition:transform .25s var(--sai)}.barra nav [aria-selected=true]::after{transform:none}
 #fichas{display:flex;gap:26px;overflow:hidden}
 .ficha{display:flex;align-items:center;gap:8px;color:var(--suave)}.ficha b{color:var(--texto);font-weight:600}
 .luz{width:8px;height:8px;border-radius:50%;background:var(--suave);flex:none}.luz.ok{background:var(--ok)}.luz.para{background:var(--vermelho)}
 #evento{margin-left:auto;color:var(--ouro);overflow:hidden;text-overflow:ellipsis}
 #atualizar{background:var(--vermelho);color:#0b0b0d;font-weight:700;padding:5px 14px;border-radius:99px}#atualizar:hover{background:#ff6a60}
 
-#painel{padding:calc(var(--barra) + 24px) 40px 40px;max-width:1500px;margin:auto}
-.topo{margin-bottom:28px}h1{font:600 30px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
-#resumo{color:var(--suave);margin-top:4px;font-size:16px}
-#contas{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
-.conta{background:var(--cartao);border:1px solid var(--linha);border-radius:18px;padding:24px;display:grid;gap:20px;align-content:start}
-.cabeca{display:flex;gap:20px;align-items:center;min-width:0}.cabeca>div{min-width:0}
-.cabeca h3{font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.onde{color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#painel{padding:calc(var(--barra) + 26px) 32px 32px;max-width:1500px;margin:auto}
+.topo{margin-bottom:20px}h1{font:600 28px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}.topo p,.suave{color:var(--suave)}
+h2{font-size:17px;font-weight:600}h3{font-size:15px;font-weight:600}
+.cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:18px;padding:22px;position:relative;overflow:hidden;min-width:0}
+.cartao>h2{margin-bottom:12px}
+.grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}.larga{grid-column:span 2}.toda{grid-column:1/-1}
 
-/* A Pokebola de cada conta: o anel enche ate o nivel 150 e o nivel fica no botao do meio. */
-.medidor{width:112px;height:112px;flex:none}
-.medidor .trilho{fill:none;stroke:var(--linha);stroke-width:5}.medidor .anel{fill:none;stroke:var(--ouro);stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
-.medidor text{font:700 21px "Segoe UI Variable Display","Segoe UI",sans-serif;fill:#0b0b0d;text-anchor:middle;dominant-baseline:central}
-.medidor .n4{font-size:16px}.medidor .n5{font-size:13px}
-.parada .medidor{filter:grayscale(1);opacity:.6}
+/* A principal ocupa a esquerda; as outras se empilham ao lado. */
+#contas{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;align-items:stretch}#contas:has(>:only-child){grid-template-columns:1fr}
+.conta{display:flex;flex-direction:column;gap:16px;transition:transform .2s var(--sai),background .2s}.conta:hover{transform:translateY(-3px);background:#19191d}
+.principal{grid-row:span var(--n);padding:26px;gap:22px}
+.marca{position:absolute;right:-70px;top:-70px;width:260px;opacity:.07;pointer-events:none}
+.cabeca{display:flex;gap:18px;align-items:center;min-width:0}.cabeca>div{min-width:0}.cabeca h2,.cabeca p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.principal h2{font-size:23px}
+.medidor{width:78px;flex:none}.principal .medidor{width:124px}
+.medidor .trilho{fill:none;stroke:var(--linha);stroke-width:6}.medidor .anel{fill:none;stroke:var(--cor);stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 1s var(--sai)}
+.medidor text{font:700 23px "Segoe UI Variable Display","Segoe UI",sans-serif;fill:#0b0b0d;text-anchor:middle;dominant-baseline:central}.medidor .n4{font-size:17px}.medidor .n5{font-size:15px}
+.numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px}
+dt{color:var(--suave);font-size:13px}dd{margin:0;font-size:17px;font-weight:600}.principal dd{font-size:22px}.ouro{color:var(--ouro)}
+.objetivo>div:first-child{display:flex;justify-content:space-between;gap:14px;margin-bottom:7px}.objetivo b{font-weight:600}
+.objetivo .trilho{height:8px;border-radius:9px;background:var(--dentro);overflow:hidden}.objetivo .trilho i{display:block;height:100%;border-radius:9px;background:var(--cor);transform-origin:left;transform:scaleX(var(--p));transition:transform 1s var(--sai)}
+.meta{border-bottom:1px dashed var(--suave);color:var(--suave);padding:0}.meta:hover{color:var(--texto)}.meta-campo{width:110px;font:inherit;color:var(--texto);background:var(--fundo);border:1px solid #6b6b75;border-radius:6px;padding:1px 6px}
+.time{display:flex;gap:8px;flex-wrap:wrap}.time span{background:var(--dentro);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--suave)}.time .campo{color:var(--texto);box-shadow:inset 0 0 0 1.5px var(--cor)}
+.principal figure{margin-top:auto}.rodape{color:var(--suave);font-size:14px;margin-top:auto}.principal .rodape{margin-top:0}
+.parada{border-color:var(--vermelho)}.parada .medidor{filter:grayscale(1);opacity:.6}.motivo{color:#ff8a80;font-weight:600}
 
-.numeros{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}
-.numeros dt{color:var(--suave);font-size:13px}.numeros dd{margin:0;font-size:20px;font-weight:600}.numeros .ouro{color:var(--ouro)}
-dl{margin:0}
-.rodape{color:var(--suave);font-size:14px;border-top:1px solid var(--linha);padding-top:14px}
+#dicas{display:grid;gap:10px}#dicas li{display:flex;gap:12px;align-items:baseline}#dicas b{font-weight:600}
+#dicas li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermelho);flex:none;transform:translateY(-1px)}#dicas .bem::before{background:var(--ok)}
+.liga{display:flex;gap:16px;align-items:center}.liga+.liga{margin-top:14px}.escudo{width:60px;flex:none}.liga b{font-size:21px;font-weight:600;line-height:1.2}
+.lista{display:grid;gap:9px}.lista li{display:flex;justify-content:space-between;gap:14px}.lista li>span:last-child{color:var(--suave);text-align:right}.lista li>.alerta:last-child{color:var(--ouro)}.lista b{font-weight:600}
+.tabela{border-collapse:collapse;width:100%}.tabela th{color:var(--suave);font-weight:400;font-size:13px;text-align:left}.tabela th,.tabela td{padding:8px 14px 8px 0;border-bottom:1px solid var(--linha)}.tabela tr:last-child td{border-bottom:0}
+.nota{color:var(--suave);margin-top:12px;font-size:14px}.nota:first-child{margin-top:0}.alerta{color:var(--ouro);font-weight:600}.feito{color:var(--ok)}
+.marca-dia{accent-color:var(--vermelho);width:18px;height:18px;margin:0;vertical-align:middle;cursor:pointer}
+#notas{width:100%;resize:vertical;font:inherit;color:var(--texto);background:var(--dentro);border:1px solid var(--linha);border-radius:12px;padding:10px 12px;user-select:text}#notas::placeholder{color:var(--suave)}
 
-#fazer{margin-top:34px}h2{font-size:19px;font-weight:600;margin-bottom:10px}
-#dicas{list-style:none;display:grid;gap:10px}#dicas li{display:flex;gap:12px;align-items:baseline;max-width:90ch}
-#dicas b{font-weight:600}#dicas li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermelho);flex:none;transform:translateY(-1px)}#dicas .bem::before{background:var(--ok)}
-#noite{margin-top:34px}#noite p,#paradas{color:var(--suave);max-width:80ch;margin-top:10px}#paradas{list-style:none}
-.chave{display:inline-flex;gap:14px;align-items:center;cursor:pointer}
-.chave input{appearance:none;width:44px;height:24px;margin:0;border-radius:99px;background:#6b6b75;position:relative;cursor:pointer}
+#ajustes{margin-top:18px}summary{cursor:pointer;font-size:17px;font-weight:600}.ajustes{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:18px}.ajustes h3{margin-bottom:12px}.ajustes p{color:var(--suave);margin-top:10px}#discord-texto{margin-top:0}
+.chave{display:flex;gap:14px;align-items:center;cursor:pointer;margin-bottom:12px}
+.chave input{appearance:none;width:44px;height:24px;margin:0;border-radius:99px;background:#6b6b75;position:relative;cursor:pointer;flex:none}
 .chave input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:18px;border-radius:50%;background:#fff;transition:transform .15s}
 .chave input:checked{background:var(--vermelho)}.chave input:checked::after{transform:translateX(20px)}
-#pvp,#resumo-noite,#discord{margin-top:34px}#discord p{color:var(--suave);max-width:80ch}#discord-forma{margin-top:14px}#discord-forma label{color:var(--suave);font-size:14px}#discord-forma .acoes{margin-top:6px}
-#discord-link,.meta input{font:inherit;color:var(--texto);background:var(--cartao);border:1px solid #6b6b75;border-radius:10px;padding:8px 12px}#discord-link{width:min(480px,100%)}#discord-desligar{padding-left:0}#discord .erro{color:#ff8a80}
-.tabela{border-collapse:collapse;max-width:900px;width:100%}.tabela th{color:var(--suave);font-weight:400;font-size:13px;text-align:left}.tabela th,.tabela td{padding:9px 18px 9px 0;border-bottom:1px solid var(--linha)}.tabela td:first-child{font-weight:600}
-.nota{color:var(--suave);margin-top:10px}.alerta{color:var(--ouro);font-weight:600}
-.meta{border-bottom:1px dashed var(--suave);color:var(--suave);padding:0;text-align:left}.meta:hover{color:var(--texto)}.meta-campo{width:110px;font:inherit;color:var(--texto);background:var(--fundo);border:1px solid #6b6b75;border-radius:6px;padding:1px 6px}
-#versao{margin-top:34px;color:var(--suave);font-size:13px}
-nav{display:flex;gap:28px;margin-bottom:30px;border-bottom:1px solid var(--linha)}
-nav button{padding:10px 0 12px;color:var(--suave);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
-nav button:hover{color:var(--texto)}nav [aria-selected=true]{color:var(--texto);border-color:var(--vermelho)}
+#discord-forma{margin-top:14px}#discord-forma label{color:var(--suave);font-size:14px}#discord-forma .acoes{margin-top:6px}
+#discord-link{font:inherit;color:var(--texto);background:var(--fundo);border:1px solid #6b6b75;border-radius:10px;padding:8px 12px;width:min(340px,100%)}#discord-desligar{padding-left:0}#discord .erro{color:#ff8a80}
+#versao{color:var(--suave);font-size:14px;margin-top:18px}
 
-/* Aba Acessos */
+.titulo{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.titulo h2{margin-right:auto}
+.opcoes{display:flex;background:var(--dentro);border-radius:10px;padding:3px}.opcoes button{padding:4px 14px;border-radius:8px;color:var(--suave)}.opcoes [aria-pressed=true]{background:#3a3a42;color:var(--texto)}
+#graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:26px}
+figcaption{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px;font-size:14px}figure svg{display:block;width:100%;height:110px}figure rect{fill:var(--cor)}figure .alvo{fill:transparent}figure g:hover .alvo{fill:var(--dentro)}.base{stroke:var(--linha);vector-effect:non-scaling-stroke}
+.eixo{display:flex;justify-content:space-between;color:var(--suave);font-size:13px;margin-top:6px}
+.quem{font-weight:600;white-space:nowrap}.quem i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:var(--cor)}
+.recorde+.recorde{margin-top:16px;padding-top:16px;border-top:1px solid var(--linha)}.recorde .lista{margin-top:8px;gap:5px;font-size:14px;color:var(--suave)}.recorde b{color:var(--texto)}
+.achado .quem{margin-right:6px}
+
+/* Entrada: cada cartao sobe uma vez. So transform e opacity. */
+.entra .cartao{animation:sobe .45s var(--sai) backwards}.entra .conta{animation-delay:calc(var(--i)*55ms)}.entra .grade .cartao{animation-delay:165ms}.entra .grade .cartao:nth-child(n+3){animation-delay:220ms}.entra .grade .cartao:nth-child(n+5),.entra details{animation-delay:275ms}
+@keyframes sobe{from{opacity:0;transform:translateY(16px)}}
+/* Subiu de nivel e de liga: uma vez so. */
+.subiu .medidor{animation:pulo .5s var(--sai)}@keyframes pulo{40%{transform:scale(1.12) rotate(-8deg)}}
+.cabeca::before{content:"";position:absolute;width:78px;height:78px;border-radius:50%;border:3px solid var(--cor);opacity:0;pointer-events:none}.principal .cabeca::before{width:124px;height:124px}.subiu .cabeca::before{animation:onda .7s ease-out}@keyframes onda{from{opacity:.9}to{opacity:0;transform:scale(2.2)}}
+.girou .escudo{animation:gira .7s var(--sai)}@keyframes gira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+/* Ao abrir o app, a Pokebola se abre em duas metades. */
+#porta{position:fixed;inset:var(--barra) 0 0;z-index:1;pointer-events:none;overflow:hidden}
+#porta div{position:absolute;left:0;right:0;height:50.2%}#porta .cima{top:0;background:#b3261d;border-bottom:14px solid #0b0b0d;animation:cima .6s var(--sai) .3s both}#porta .baixo{bottom:0;background:#2a2a30;border-top:14px solid #0b0b0d;animation:baixo .6s var(--sai) .3s both}
+#porta em{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;background:#f0f0f2;border:24px solid #0b0b0d;animation:some .22s ease-in .18s both}
+@keyframes cima{to{transform:translateY(-101%)}}@keyframes baixo{to{transform:translateY(101%)}}@keyframes some{to{transform:scale(1.5);opacity:0}}
+
+.mini{padding:10px 14px;border:1px solid var(--linha);background:var(--cartao);height:100vh;overflow:hidden;app-region:drag;display:grid;align-content:space-between;font-size:14px}
+.mini ul{display:grid;gap:3px}.mini li{display:flex;align-items:center;gap:8px}.mini b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini li span{margin-left:auto;color:var(--suave);white-space:nowrap}
+#abrir-deck{app-region:no-drag;color:var(--ouro);padding:0;justify-self:start;font-size:13px}#abrir-deck:hover{text-decoration:underline}
+
 #tela-acessos{max-width:860px}#tela-acessos p{color:var(--suave)}
 .acesso{padding:20px 0;border-bottom:1px solid var(--linha);display:grid;gap:10px}
 .acesso header{display:flex;gap:12px;align-items:baseline}.acesso h3{font-size:18px;font-weight:600}.acesso header button{margin-left:auto}
@@ -70,4 +105,5 @@ nav button:hover{color:var(--texto)}nav [aria-selected=true]{color:var(--texto);
 .forma .marcar{display:flex;gap:10px;align-items:center;font-size:15px}.marcar input{accent-color:var(--vermelho);width:18px;height:18px}
 .forma textarea{resize:vertical;user-select:text}
 .acoes{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}#tela-acessos .erro{color:#ff8a80;min-height:1.45em}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:1050px){.principal{grid-row:auto}#contas,.grade,.ajustes{grid-template-columns:minmax(0,1fr)}.larga{grid-column:auto}}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:1ms!important;animation-delay:0s!important;transition:none!important}}

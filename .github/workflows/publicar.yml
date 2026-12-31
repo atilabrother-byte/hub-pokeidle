@@ -32,14 +32,30 @@ jobs:
         if: steps.v.outputs.nova == 'sim'
         shell: pwsh
         run: |
-          Start-Process dist/Instalar-Hub-Pokeidle.exe -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Hub Pokeidle.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'O app nao foi instalado.' }
-          Start-Process $exe.FullName
-          Start-Sleep 20
-          $janela = Get-Process 'Hub Pokeidle' -ErrorAction SilentlyContinue | Where-Object MainWindowTitle
-          if (-not $janela) { throw 'A janela do app nao abriu.' }
-          "Janela aberta: $($janela.MainWindowTitle)"
-          Get-Process 'Hub Pokeidle' | Stop-Process -Force
+          function Abrir($nome) {
+            $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter "$nome.exe" | Select-Object -First 1
+            if (-not $exe) { throw "$nome nao foi instalado." }
+            Start-Process $exe.FullName
+            Start-Sleep 20
+            $janela = Get-Process $nome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle
+            if (-not $janela) { throw "A janela de $nome nao abriu." }
+            "Janela aberta: $($janela.MainWindowTitle)"
+            Get-Process $nome | Stop-Process -Force
+            Start-Sleep 2
+          }
+          # Quem tem o Hub 2.4 vira Deck sem perder a pasta onde ficam os logins.
+          $dados = "$env:APPDATA/Hub Pokeidle"
+          gh release download v2.4.0 -p Instalar-Hub-Pokeidle.exe -D antigo
+          Start-Process antigo/Instalar-Hub-Pokeidle.exe -ArgumentList '/S' -Wait
+          Abrir 'Hub Pokeidle'
+          if (-not (Test-Path "$dados/Partitions/pokeidle")) { throw 'O Hub antigo guarda os logins em outra pasta.' }
+          Set-Content "$dados/Partitions/pokeidle/marca.txt" 'ok'
+          Start-Process dist/Instalar-Deck-Pokeidle.exe -ArgumentList '/S','--updated' -Wait
+          Abrir 'Deck Pokeidle'
+          if (-not (Test-Path "$dados/Partitions/pokeidle/marca.txt")) { throw 'A atualizacao apagou os dados.' }
+          if (-not (Test-Path "$dados/historico.json") -and -not (Test-Path "$dados/Local State")) { throw 'O Deck nao usa a pasta antiga.' }
+          if (Test-Path "$env:APPDATA/Deck Pokeidle/Partitions") { throw 'O Deck criou outra pasta de logins.' }
+          if (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Hub Pokeidle.exe') { throw 'O programa antigo ficou instalado.' }
+          Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))/*Pokeidle*" | Select-Object -Expand Name
       - if: steps.v.outputs.nova == 'sim'
-        run: gh release create "${{ steps.v.outputs.tag }}" --target "$GITHUB_SHA" --title "Hub Pokeidle ${{ steps.v.outputs.tag }}" --notes "Baixe o arquivo Instalar-Hub-Pokeidle.exe e abra." dist/Instalar-Hub-Pokeidle.exe dist/Instalar-Hub-Pokeidle.exe.blockmap dist/latest.yml
+        run: gh release create "${{ steps.v.outputs.tag }}" --target "$GITHUB_SHA" --title "Deck Pokeidle ${{ steps.v.outputs.tag }}" --notes "Baixe o arquivo Instalar-Deck-Pokeidle.exe e abra." dist/Instalar-Deck-Pokeidle.exe dist/Instalar-Deck-Pokeidle.exe.blockmap dist/latest.yml
