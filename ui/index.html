@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hub Pokeidle</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<style>
+:root{color-scheme:dark;--bg:#33202b;--card:#462b39;--line:#6e4456;--text:#fff6ef;--soft:#dcbcc4;--go:#fccb0f;--ok:#7fdc9a;--bad:#ffab98;--bar:#722c3f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px 20px 48px}header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+h1{font-size:28px;margin:0}h2{font-size:20px;margin:36px 0 12px}p{margin:4px 0;color:var(--soft);max-width:75ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}.main{border-color:var(--go)}
+label{display:block;margin-top:10px;font-size:14px;color:var(--soft)}input,select,textarea{width:100%;margin-top:3px;padding:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;font:inherit}
+.check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}
+a.btn,button{display:inline-block;padding:9px 16px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;text-decoration:none;cursor:pointer}
+a.btn.go{background:var(--go);border-color:var(--go);color:#201900;font-weight:600}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}.row label{margin:0;flex:1 1 160px}
+.vip{font-size:14px;margin-top:8px}.ok{color:var(--ok)}.bad{color:var(--bad)}.time{font-size:24px;font-variant-numeric:tabular-nums;color:var(--text)}
+ul{padding-left:20px;color:var(--soft);max-width:80ch}#channels{list-style:none;padding:0}#channels li{display:flex;gap:10px;align-items:center;margin:8px 0}
+body{padding:0 0 32px 92px}
+nav{position:fixed;inset:0 auto 32px 0;width:92px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;background:var(--bar);border-right:1px solid var(--line)}
+nav button{width:76px;padding:9px 0 7px;display:grid;justify-items:center;gap:3px;background:transparent;border-color:transparent;font-size:14px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+nav button:hover,footer button:hover,a.btn:hover,main button:hover{border-color:var(--go)}nav button[aria-current=true]{background:var(--go);color:#201900;font-weight:600}
+.logo{display:grid;grid-template-columns:18px 18px;gap:4px;margin-bottom:14px}.logo i{height:18px;border-radius:4px;background:var(--soft)}.logo i:first-child{background:var(--go)}
+footer{position:fixed;inset:auto 0 0 0;height:32px;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--card);border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+footer .gap{flex:1}footer button{padding:1px 10px;font-size:13px}#update{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:600}
+.badge{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-weight:600}.main .badge{background:var(--go);color:#201900;border-color:var(--go)}
+main>h1+h2{margin-top:20px}ol{padding-left:22px;max-width:75ch}ol li{margin:12px 0}[hidden]{display:none!important}ol{padding-left:22px;max-width:75ch}ol li{margin:12px 0}
+</style></head><body><nav aria-label="Menu"><div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<button data-aba="jogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 0 10c-2 0-2.500-2-5-2s-3 2-5 2A5 5 0 0 1 7 8zM7 11v4M5 13h4M16 12h.01M18 14h.01"/></svg>Jogo</button>
+<button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Contas</button>
+<button data-aba="lives"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3zM15 11l6-4v10l-6-4z"/></svg>Lives</button>
+<button data-aba="ajuda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17h.01"/></svg>Ajuda</button></nav>
+<footer><span id="online">Abrindo o jogo</span><span id="uptime"></span><span id="bonus"></span><span class="gap"></span><button id="update" hidden>Atualização pronta: reiniciar</button><button id="print" title="Copia a imagem das contas para você colar na conversa com o Claude">Print para o Claude</button><button id="reload">Recarregar jogo</button><span id="ver"></span></footer>
+<main id="ajuda" hidden><h1>Primeiros passos</h1><ol><li>Abra <b>Jogo</b>. A tela tem 4 espaços, um para cada conta.</li><li>Clique em <b>Abrir conta</b> em cada espaço e entre com e-mail e senha. O login fica salvo neste computador.</li><li>Se o Google recusar o login aqui dentro, use e-mail e senha ou Discord.</li><li>Dentro do jogo, em cada conta, abra <b>Automações</b> e ligue o que você quer. Parte delas pede VIP.</li><li>Deixe a hub aberta ou minimizada. O computador não vai suspender. Se for notebook, não feche a tampa.</li><li>Quer ajuda com uma conta? Clique em <b>Print para o Claude</b>, embaixo, e cole na conversa com <b>Ctrl + V</b>.</li></ol></main><main id="painel" hidden>
+<h1>Contas</h1><p>As 4 contas precisam estar no mesmo Grupo de Vínculo. <a style="color:var(--go)" href="https://pokeidle.io/vincular" target="_blank" rel="noopener">Vincular contas</a></p><br><div class="grid" id="accounts"></div>
+<h2>Para não tomar ban</h2><p>Resumo da seção 5 dos <a style="color:var(--go)" href="https://pokeidle.io/terms" target="_blank" rel="noopener">Termos oficiais</a>, revisão de 28/12/2026.</p><ul><li>No máximo 4 contas por pessoa, somando todos os aparelhos.</li><li>Sem extensão, macro, autoclicker ou bot que jogue por você. Use só as automações de dentro do jogo.</li><li>Pokémon e itens passam entre suas contas só pelo Mercado. Moedas também pelo envio do jogo, com taxa de 15%.</li><li>Sem VPN, proxy ou VPS.</li></ul>
+<h2>Anotações</h2><textarea id="notes" rows="5" aria-label="Anotações"></textarea>
+</main><main id="lives" hidden><h1>Lives</h1><p>Twitch e Kick dão +15% de XP cada. Abra a live, assista e resgate você mesmo. Marque o resgate aqui e a hub avisa quando o bônus acabar.</p><p><strong style="color:var(--go)">Kick: vincule primeiro à conta principal.</strong> Cada conta da Kick vincula uma única vez e não dá para desfazer.</p>
+<form class="row" id="add"><label>Plataforma<select id="site"><option value="twitch.tv">Twitch</option><option value="kick.com">Kick</option></select></label><label>Canal oficial (veja a lista no jogo)<input id="channel" required maxlength="40" pattern="[A-Za-z0-9_\-]+" title="Só o nome do canal, sem o link"></label><button>Salvar canal</button></form>
+<ul id="channels"></ul>
+<div class="grid" id="timers"></div>
+</main><script src="painel.js"></script></body></html>
