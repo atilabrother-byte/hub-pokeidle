@@ -41,6 +41,11 @@ dl{margin:0}
 #fazer{margin-top:34px}h2{font-size:19px;font-weight:600;margin-bottom:10px}
 #dicas{list-style:none;display:grid;gap:10px}#dicas li{display:flex;gap:12px;align-items:baseline;max-width:90ch}
 #dicas b{font-weight:600}#dicas li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermelho);flex:none;transform:translateY(-1px)}#dicas .bem::before{background:var(--ok)}
+#noite{margin-top:34px}#noite p,#paradas{color:var(--suave);max-width:80ch;margin-top:10px}#paradas{list-style:none}
+.chave{display:inline-flex;gap:14px;align-items:center;cursor:pointer}
+.chave input{appearance:none;width:44px;height:24px;margin:0;border-radius:99px;background:#6b6b75;position:relative;cursor:pointer}
+.chave input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.chave input:checked{background:var(--vermelho)}.chave input:checked::after{transform:translateX(20px)}
 #versao{margin-top:34px;color:var(--suave);font-size:13px}
 nav{display:flex;gap:28px;margin-bottom:30px;border-bottom:1px solid var(--linha)}
 nav button{padding:10px 0 12px;color:var(--suave);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}

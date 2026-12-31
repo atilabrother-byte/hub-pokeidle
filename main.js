@@ -3,6 +3,7 @@
 const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ipcMain, powerMonitor, powerSaveBlocker, safeStorage, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const { Paradas } = require('./paradas');
 const { Cofre } = require('./cofre');
 const { separar } = require('./colar');
 const { META, Ritmo, coletar } = require('./leitura');
@@ -14,10 +15,13 @@ const LER_MS = 5_000;
 const UPDATE_EVERY_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
 const PARADO_S = 3 * 60;
+const FORA_MS = 5 * 60_000, RECARREGAR_MS = 30 * 60_000, TRAVOU_MS = 60_000;
 const COFRE_MS = 2 * 60_000; // a aba Acessos trava depois disso sem uso
 const COPIA_MS = 30_000;
 
-let win, game, retry, painel = false, contas = [], online = null, updateReady = false, quitting = false;
+let win, game, retry, painel = false, contas = [], online = null, updateReady = false, quitting = false, recarregou = 0;
+
+const ninguem = () => powerMonitor.getSystemIdleTime() >= PARADO_S;
 
 const isGame = (url) => { try { return new URL(url).origin === new URL(GAME).origin; } catch { return false; } };
 const isWeb = (url) => /^https:\/\//i.test(url);
@@ -70,6 +74,10 @@ function create() {
   game.webContents.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) failed = false; });
   game.webContents.on('did-finish-load', () => { if (!failed) setOnline(true); });
   game.webContents.on('render-process-gone', () => { if (!quitting) { setOnline(false); reloadSoon(); } });
+  let travada;
+  game.webContents.on('unresponsive', () => { clearTimeout(travada); travada = setTimeout(() => game.webContents.forcefullyCrashRenderer(), TRAVOU_MS); }); // cai em render-process-gone
+  game.webContents.on('responsive', () => clearTimeout(travada));
+  win.webContents.on('render-process-gone', () => { if (!quitting) { travarCofre(); win.webContents.reload(); } });
   game.webContents.loadURL(GAME);
 
   teclas(win.webContents);
@@ -93,8 +101,16 @@ function create() {
   });
 }
 
+// Abrir junto com o Windows. Le do proprio Windows, para o painel mostrar o que vale de verdade.
+const comWindows = () => app.isPackaged && app.getLoginItemSettings().openAtLogin;
+ipcMain.on('com-windows', (event, on) => {
+  if (!fromPanel(event) || !app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: on === true });
+  tellPanel();
+});
+
 const fromPanel = (event) => event.senderFrame === win.webContents.mainFrame;
-const tellPanel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META });
+const tellPanel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows() });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
@@ -188,7 +204,7 @@ function teclas(contents) {
 }
 
 const ritmo = new Ritmo();
-const parada = new Map(); // nick -> desde quando pede atencao
+const paradas = new Paradas();
 const avisar = (title, body) => {
   const n = new Notification({ title, body });
   n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); });
@@ -199,11 +215,10 @@ function conferir(antes, agora) {
   for (const c of contas) {
     const velha = antes.find((x) => x.nick === c.nick);
     if (velha?.nivel && velha.nivel < META && c.nivel >= META) avisar(`${c.nick} chegou ao nível ${META}`, 'O PvP ranqueado está liberado nessa conta.');
-    if (!c.nick || c.jogando && !c.atencao) { parada.delete(c.nick); continue; }
-    const p = parada.get(c.nick) ?? { desde: agora, avisou: false };
-    if (!p.avisou && agora - p.desde > 60_000) { p.avisou = true; avisar(`${c.nick} parou`, c.situacao || 'Abra a hub para ver.'); }
-    parada.set(c.nick, p);
   }
+  for (const c of paradas.somar(contas, agora)) avisar(`${c.nick} parou`, c.situacao || 'Abra a hub para ver.');
+  // Todas fora ha 5 minutos e ninguem no computador: abre a pagina de novo, no maximo a cada 30 minutos.
+  if (paradas.todasForaHa(contas, agora) > FORA_MS && ninguem() && agora - recarregou > RECARREGAR_MS) { recarregou = agora; game.webContents.loadURL(GAME); }
 }
 
 let lendo = false;
@@ -227,9 +242,12 @@ function startUpdates() {
   const check = () => { if (!updateReady) autoUpdater.checkForUpdates().catch(() => {}); };
   check();
   setInterval(check, UPDATE_EVERY_MS);
-  // Instala sozinho quando ninguem mexe no computador; o jogo reabre as contas que estavam abertas.
-  setInterval(() => { if (powerMonitor.getSystemIdleTime() >= PARADO_S) instalar(); }, 30_000);
+  // Instala sozinho quando ninguem mexe no computador, mas so de dia: de madrugada nao ha quem veja se algo falhar.
+  setInterval(() => { const h = new Date().getHours(); if (h >= 9 && h < 22 && ninguem()) instalar(); }, 30_000);
 }
+
+// Sem isto, um erro do app abriria uma janela de erro e ficaria parado a noite toda.
+process.on('uncaughtException', () => { if (app.isReady() && process.uptime() > 60) { quitting = true; app.relaunch(); app.exit(1); } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

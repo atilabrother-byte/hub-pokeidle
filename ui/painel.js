@@ -85,10 +85,14 @@ function desenhar(e) {
   $('resumo').textContent = contas.length ? `Somando tudo: Coins ${curto(contas.reduce((t, c) => t + (c.coins ?? 0), 0))}${soma('xpHora') == null ? '' : `, XP por hora ${curto(soma('xpHora'))}`}` : '';
   $('contas').replaceChildren(...contas.map(cartao));
   $('dicas').replaceChildren(...dicas(contas));
+  $('com-windows').checked = e.comWindows;
+  const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('paradas').replaceChildren(...(e.paradas ?? []).slice(-6).reverse().map((p) => el('li', { textContent: p.ate ? `${p.nick} parou às ${hora(p.de)} e voltou às ${hora(p.ate)}.` : `${p.nick} está parada desde ${hora(p.de)}.` })));
   $('versao').textContent = `Hub Pokeidle ${e.versao}. F5 recarrega o jogo.`;
 }
 
 $('abrir').onclick = () => hub.painel(!estado.painel);
 addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel) hub.painel(false); });
+$('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
 $('atualizar').onclick = () => hub.atualizar();
 hub.aoMudar(desenhar);
