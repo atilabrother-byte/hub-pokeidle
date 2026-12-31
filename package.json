@@ -1,7 +1,7 @@
 {
   "name": "hub-pokeidle",
   "productName": "Hub Pokeidle",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Hub nao oficial para as suas 4 contas do pokeidle.io",
   "author": "Hub Pokeidle",
   "main": "main.js",
@@ -16,6 +16,7 @@
     "files": [
       "main.js",
       "leitura.js",
+      "cofre.js",
       "preload.js",
       "ui/**"
     ],

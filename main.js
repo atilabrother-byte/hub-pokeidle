@@ -1,8 +1,9 @@
 // Hub Pokeidle: janela propria para o Multi oficial (pokeidle.io/multi) e um painel local.
 // O app nao clica nem joga: abre o jogo, le os numeros da tela para o painel e se atualiza.
-const { app, BrowserWindow, Notification, WebContentsView, dialog, ipcMain, powerMonitor, powerSaveBlocker, shell } = require('electron');
+const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ipcMain, powerMonitor, powerSaveBlocker, safeStorage, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const { Cofre } = require('./cofre');
 const { META, Ritmo, coletar } = require('./leitura');
 
 // HUB_JOGO so existe para testar com uma pagina local, nunca no app instalado.
@@ -12,6 +13,8 @@ const LER_MS = 5_000;
 const UPDATE_EVERY_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
 const PARADO_S = 3 * 60;
+const COFRE_MS = 2 * 60_000; // a aba Acessos trava depois disso sem uso
+const COPIA_MS = 30_000;
 
 let win, game, retry, painel = false, contas = [], online = null, updateReady = false, quitting = false;
 
@@ -72,6 +75,7 @@ function create() {
   teclas(game.webContents);
   setInterval(ler, LER_MS);
 
+  win.on('minimize', travarCofre);
   win.on('resize', layout);
   layout();
   win.maximize();
@@ -95,8 +99,72 @@ ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
 ipcMain.on('atualizar', (event) => { if (fromPanel(event)) instalar(); });
 
+// Aba Acessos: tudo fica neste computador e nada disto entra em log.
+let cofre, travaCofre;
+const abrirCofre = () => {
+  cofre ??= new Cofre(path.join(app.getPath('userData'), 'acessos.cofre'), {
+    proteger: (texto) => safeStorage.encryptString(texto), abrir: (dados) => safeStorage.decryptString(dados),
+  });
+  return cofre;
+};
+function travarCofre() {
+  clearTimeout(travaCofre);
+  if (!cofre?.aberto) return;
+  cofre.travar();
+  win.setContentProtection(false);
+  win.webContents.send('cofre-travou');
+}
+function usouCofre() { clearTimeout(travaCofre); travaCofre = setTimeout(travarCofre, COFRE_MS); }
+const acoesCofre = {
+  situacao: (c) => ({ existe: c.existe, protegido: safeStorage.isEncryptionAvailable() }),
+  criar: (c, pin) => safeStorage.isEncryptionAvailable()
+    ? c.criar(String(pin), contas.filter((x) => x.jogando).map((x) => ({ nome: x.nick, entrar: 'email' })))
+    : { erro: 'O Windows não liberou a proteção dos dados. Reinicie o computador e tente de novo.' },
+  abrir: (c, pin) => c.abrir(String(pin)),
+  travar: () => { travarCofre(); return {}; },
+  esqueci: async (c) => {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', title: 'Hub Pokeidle', message: 'Apagar os acessos guardados?',
+      detail: 'O PIN não pode ser recuperado. Os acessos deste computador serão apagados para sempre e você cria um PIN novo. Suas contas do jogo não mudam.',
+      buttons: ['Cancelar', 'Apagar e criar outro PIN'], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    if (response === 1) { travarCofre(); c.apagar(); }
+    return {};
+  },
+};
+const acoesAberto = {
+  usar: () => ({}),
+  guardar: (c, conta) => c.guardar(conta ?? {}),
+  remover: (c, id) => c.remover(id),
+  mostrar: (c, id) => ({ senha: c.campo(id, 'senha') }),
+  copiar: async (c, { id, campo }) => {
+    const texto = c.campo(id, campo);
+    await clipboard.writeText(texto);
+    if (campo === 'senha') setTimeout(async () => { if (await clipboard.readText() === texto) clipboard.clear(); }, COPIA_MS);
+    return {};
+  },
+};
+ipcMain.handle('cofre', async (event, acao, dado) => {
+  if (!fromPanel(event)) return { erro: 'Não permitido.' };
+  const c = abrirCofre();
+  try {
+    if (Object.hasOwn(acoesAberto, acao)) {
+      if (!c.aberto) return { travado: true };
+      usouCofre();
+      const r = await acoesAberto[acao](c, dado);
+      return { ...r, contas: c.aberto ? c.lista() : undefined };
+    }
+    if (!Object.hasOwn(acoesCofre, acao)) return { erro: 'Não permitido.' };
+    const r = await acoesCofre[acao](c, dado);
+    // Com os acessos abertos, a janela sai preta em prints e gravacoes de tela.
+    if (c.aberto) { win.setContentProtection(true); usouCofre(); return { ...r, contas: c.lista() }; }
+    return r;
+  } catch { return { erro: 'Não consegui guardar neste computador. Tente de novo.' }; }
+});
+
 function mostrarPainel(on) {
   painel = on;
+  if (!on) travarCofre();
   layout();
   (painel ? win : game).webContents.focus();
   tellPanel();
@@ -159,5 +227,5 @@ else {
   app.setAppUserModelId('app.hubpokeidle.desktop');
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); create(); startUpdates(); });
+  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); create(); startUpdates(); });
 }
