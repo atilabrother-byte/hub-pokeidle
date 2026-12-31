@@ -87,6 +87,16 @@ class Cofre {
     return {};
   }
 
+  // Junta contas coladas: a que ja existe com o mesmo nome e atualizada, sem repetir.
+  juntar(novas) {
+    for (const n of novas) {
+      const velha = this.contas.find((c) => c.nome.toLowerCase() === n.nome.toLowerCase()), limpa = this.limpar(n);
+      if (!velha) { this.contas.push(limpa); continue; }
+      Object.assign(velha, limpa, { id: velha.id, criada: velha.criada || limpa.criada, senha: limpa.senha || (limpa.entrar === 'google' ? '' : velha.senha) });
+    }
+    this.salvar();
+  }
+
   remover(id) { this.contas = this.contas.filter((c) => c.id !== id); this.salvar(); return {}; }
 }
 

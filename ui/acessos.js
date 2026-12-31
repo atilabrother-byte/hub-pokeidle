@@ -73,7 +73,22 @@
   function lista(contas) {
     aviso = el('p', { className: 'erro', role: 'alert' });
     tela.replaceChildren(el('h1', { textContent: 'Acessos das contas' }), el('p', { textContent: 'Trava sozinha depois de 2 minutos sem uso ou quando você volta ao jogo.' }),
-      ...contas.map(acesso), aviso, el('div', { className: 'acoes' }, botao('Adicionar conta', () => editar({ criada: true, entrar: 'email' }), 'forte'), botao('Travar agora', () => hub.cofre('travar'))));
+      ...contas.map(acesso), aviso, el('div', { className: 'acoes' }, botao('Adicionar conta', () => editar({ criada: true, entrar: 'email' }), contas.some((c) => c.email) ? 'forte' : 'link'), botao('Colar meus acessos', colar, contas.some((c) => c.email) ? 'link' : 'forte'), botao('Travar agora', () => hub.cofre('travar'))));
+  }
+
+  function colar() {
+    const texto = el('textarea', { rows: 12, spellcheck: false, autocomplete: 'off' });
+    aviso = el('p', { className: 'erro', role: 'alert' });
+    const forma = el('form', { className: 'forma' }, el('label', {}, 'Texto com as contas', texto), aviso,
+      el('div', { className: 'acoes' }, el('button', { className: 'forte', textContent: 'Preencher' }),
+        botao('Cancelar', async () => { const r = await pedir('usar'); if (r) lista(r.contas); })));
+    forma.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const r = await pedir('colar', texto.value);
+      if (r) { texto.value = ''; lista(r.contas); }
+    };
+    tela.replaceChildren(el('h1', { textContent: 'Colar meus acessos' }), el('p', { textContent: 'Copie a mensagem com as contas, cole aqui com Ctrl+V e clique em Preencher. O texto não sai deste computador.' }), forma);
+    texto.focus();
   }
 
   function editar(c) {

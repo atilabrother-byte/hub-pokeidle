@@ -56,7 +56,8 @@ nav button:hover{color:var(--texto)}nav [aria-selected=true]{color:var(--texto);
 .link{color:var(--ouro);padding:5px 8px}.link:hover{text-decoration:underline}
 .forte{background:var(--vermelho);color:#0b0b0d;font-weight:700;padding:9px 20px;border-radius:99px;justify-self:start}.forte:hover{background:#ff6a60}
 .forma{display:grid;gap:14px;max-width:420px;padding:20px 0}.forma label{display:grid;gap:5px;color:var(--suave);font-size:14px}
-.forma input:not([type=checkbox]),.forma select{font:inherit;font-size:16px;color:var(--texto);background:var(--cartao);border:1px solid #6b6b75;border-radius:10px;padding:10px 12px;width:100%}
+.forma input:not([type=checkbox]),.forma select,.forma textarea{font:inherit;font-size:16px;color:var(--texto);background:var(--cartao);border:1px solid #6b6b75;border-radius:10px;padding:10px 12px;width:100%}
 .forma .marcar{display:flex;gap:10px;align-items:center;font-size:15px}.marcar input{accent-color:var(--vermelho);width:18px;height:18px}
+.forma textarea{resize:vertical;user-select:text}
 .acoes{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}#tela-acessos .erro{color:#ff8a80;min-height:1.45em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -4,6 +4,7 @@ const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ip
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const { Cofre } = require('./cofre');
+const { separar } = require('./colar');
 const { META, Ritmo, coletar } = require('./leitura');
 
 // HUB_JOGO so existe para testar com uma pagina local, nunca no app instalado.
@@ -137,6 +138,14 @@ const acoesAberto = {
   guardar: (c, conta) => c.guardar(conta ?? {}),
   remover: (c, id) => c.remover(id),
   mostrar: (c, id) => ({ senha: c.campo(id, 'senha') }),
+  colar: async (c, texto) => {
+    const lidas = separar(texto);
+    if (!lidas.length) return { erro: 'Não achei nenhuma conta nesse texto. Cole a mensagem inteira, com "01", "02" no começo de cada conta.' };
+    const mesmo = (a, b) => a.toLowerCase() === b.toLowerCase();
+    c.juntar(lidas.map((n) => ({ ...n, criada: contas.some((x) => mesmo(x.nick, n.nome)) })));
+    if (await clipboard.readText().catch(() => '')) clipboard.clear(); // o texto colado tem senhas
+    return {};
+  },
   copiar: async (c, { id, campo }) => {
     const texto = c.campo(id, campo);
     await clipboard.writeText(texto);
