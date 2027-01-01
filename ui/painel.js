@@ -41,7 +41,7 @@ function bonusDe(c) {
 }
 
 const falta = (m) => (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo');
-const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, ic(icone, 18), nome), el('dd', { textContent: valor, className: classe }));
+const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, ic(icone, 24), nome), el('dd', { textContent: valor, className: classe }));
 const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, title: 'Clique para escolher outro nível' }, ic('alvo', 18), c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível');
 
 function cartao(c, i) {
@@ -61,7 +61,7 @@ function cartao(c, i) {
   const barra = el('i');
   barra.style.setProperty('--p', c.meta ? Math.min(1, c.nivel / c.meta.meta) : 1);
   n.append(el('div', { className: 'objetivo' }, el('div', {}, botaoMeta(c), el('b', { textContent: c.meta ? falta(c.meta) : '' })), el('div', { className: 'trilho' }, barra)));
-  if (grande && c.alvo) n.append(el('p', { className: 'suave', textContent: `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}` }));
+  if (grande && c.alvo) n.append(el('p', { className: 'suave com-ic' }, ic('boost', 22), `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}`));
   const time = (c.time ?? []).filter((p) => grande || p.campo);
   if (time.length) n.append(el('div', { className: 'time' }, ...time.map((p) => el('span', { className: p.campo ? 'campo' : '', title: p.campo ? 'Em campo' : '' }, figuras.icone(p.nome, 32), `${p.nome} ${p.nivel == null ? '' : inteiro(p.nivel)}`))));
   if (grande) n.append(grafico(el('span', { className: 'suave' }, ic('xp', 18), 'XP por hora, últimas 24 horas'), c.nick, estado.horas ?? [], 'x', 1));
@@ -175,7 +175,8 @@ function desenhar(e) {
   const contas = ordenar(e.contas), jogando = contas.filter(bem);
   $('painel').hidden = !e.painel;
   document.querySelector('.barra nav').hidden = !e.painel;
-  $('fichas').hidden = e.painel;
+  $('fichas').hidden = $('escolher-tela').hidden = e.painel;
+  desenharFaixa(e);
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
@@ -186,9 +187,12 @@ function desenhar(e) {
   if (e.escondido) return;
   trocar($('pontos'), pontosNaBarra(e));
   trocar($('fichas'), e.online === false ? [el('span', { className: 'ficha' }, luz(false), 'Sem conexão, tentando de novo')]
-    : e.contas.map((c) => el('span', { className: 'ficha' }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
+    : e.contas.map((c) => el('button', { type: 'button', className: 'ficha', title: 'Pôr esta conta no lugar grande', dados: { grande: c.vaga }, ariaPressed: String(!!c.grande) }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
   const evento = contas.find((c) => c.evento)?.evento, tipo = contas.find((c) => c.tipoDia)?.tipoDia;
-  $('evento').textContent = evento ? `${evento.texto.replace(/^[^\p{L}\d+]+/u, '')} · ${evento.tempo}` : tipo ?? '';
+  $('evento').hidden = !evento && !tipo;
+  const [frase, relogio] = $('evento').children;
+  frase.textContent = evento?.texto ?? tipo ?? ''; relogio.textContent = evento?.relogio || evento?.tempo || '';
+  $('janela').classList.toggle('cheia-janela', !!e.maximizada);
   if (!e.painel) return;
   $('titulo').textContent = !contas.length ? 'Nenhuma conta aberta' : jogando.length === contas.length ? `${contas.length === 1 ? 'Sua conta está' : `Suas ${contas.length} contas estão`} jogando` : `${jogando.length} de ${contas.length} contas jogando`;
   const soma = (campo) => jogando.some((c) => c[campo] != null) ? jogando.reduce((t, c) => t + (c[campo] ?? 0), 0) : null;
@@ -253,5 +257,6 @@ $('discord-forma').onsubmit = async (ev) => {
   if (r.erro) $('discord-erro').textContent = r.erro; else $('discord-link').value = '';
 };
 $('discord-desligar').onclick = () => hub.discord('desligar');
+$('janela').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { salvarNotas(); hub.janela(b.dataset.janela); } };
 $('atualizar').onclick = () => { salvarNotas(); hub.atualizar(); };
 $('porta').addEventListener('animationend', (ev) => { if (ev.target.className === 'baixo') $('porta').remove(); });

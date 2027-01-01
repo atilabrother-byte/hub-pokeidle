@@ -19,3 +19,4 @@ const icTipo = (t, px = 18) => { const n = ic(`/img/tipos/${TIPO_ICONE[t]}.svg`,
 document.addEventListener('error', (ev) => { if (ev.target.matches?.('img.ic')) ev.target.style.visibility = 'hidden'; }, true);
 for (const n of document.querySelectorAll('[data-ic]')) n.prepend(ic(n.dataset.ic, Number(n.dataset.px) || 20));
 function logoLive(s, px) { const k = s === 'Kick'; return svg('svg', { class: 'logo', viewBox: '0 0 24 24', width: px, height: px, 'aria-hidden': 'true' }, svg('rect', { width: 24, height: 24, rx: 5, fill: k ? '#53fc18' : '#9146ff' }), svg('path', { d: k ? 'M6 5h4v4h2V7h2V5h4v5h-2v4h2v5h-4v-2h-2v-2h-2v4H6z' : 'M6 5h13v9l-4 4h-3l-3 3v-3H6zM11 8v5h2V8zM15 8v5h2V8z', fill: k ? '#000' : '#fff', 'fill-rule': 'evenodd' })); }
+document.querySelector('[data-aba=lives]').prepend(el('span', { className: 'dupla-live' }, logoLive('Twitch', 22), logoLive('Kick', 22)));

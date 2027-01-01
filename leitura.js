@@ -45,7 +45,7 @@ function coletar() {
   document.querySelectorAll('.mt-vaga').forEach((vaga, i) => {
     if (!vaga.classList.contains('usada')) return;
     const texto = (raiz, s) => raiz?.querySelector(s)?.textContent.trim() ?? '';
-    const c = { vaga: i + 1, nick: texto(vaga, '.mt-nick'), situacao: texto(vaga, '.mt-onde'), atencao: vaga.classList.contains('atencao'), jogando: false };
+    const c = { vaga: i + 1, nick: texto(vaga, '.mt-nick'), situacao: texto(vaga, '.mt-onde'), atencao: vaga.classList.contains('atencao'), grande: vaga.classList.contains('principal'), jogando: false };
     const d = vaga.querySelector('iframe')?.contentDocument;
     if (d?.querySelector('#app:not(.hidden)')) {
       c.jogando = true;
@@ -128,7 +128,7 @@ function coletar() {
       c.autos = [...d.querySelectorAll('#auto-corpo [data-am-abrir]')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('.am-vit-nome')?.textContent.trim() ?? '', ligada: e.dataset.luz === 'on' }));
       c.estoque = [...d.querySelectorAll('#auto-itens .am-tem')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('small')?.textContent.trim() ?? '', n: e.querySelector('b')?.textContent.trim() ?? '' }));
       const faixa = d.querySelector('#evento-faixa:not(.hidden)');
-      c.evento = faixa ? { texto: texto(d, '#evento-texto'), tempo: texto(d, '#evento-tempo').replace(/[^\d:dhms ]/g, '').trim() } : null;
+      c.evento = faixa ? { texto: texto(d, '#evento-texto'), relogio: texto(d, '#evento-tempo'), tempo: texto(d, '#evento-tempo').replace(/[^\d:dhms ]/g, '').trim() } : null;
     }
     contas.push(c);
   });

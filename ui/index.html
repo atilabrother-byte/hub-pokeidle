@@ -7,13 +7,16 @@
 <path d="M1.500 14.300h29v3.400h-29z" fill="#0b0b0d"/><circle cx="16" cy="16" r="5.600" fill="#0b0b0d"/><circle cx="16" cy="16" r="3.300" fill="#f0f0f2"/></symbol></svg>
 <div id="porta" aria-hidden="true"><div class="cima"></div><div class="baixo"></div><em></em></div>
 <header class="barra">
-  <button id="abrir" aria-expanded="false" aria-controls="painel" title="Abrir ou fechar o painel"><svg><use href="#bola"/></svg><span id="abrir-texto">Painel</span></button>
-  <nav role="tablist" hidden><button role="tab" data-ic="casa" data-px="24" data-aba="inicio" aria-selected="true" aria-controls="tela-inicio">Início</button><button role="tab" data-ic="tier" data-px="24" data-aba="tier" aria-selected="false" aria-controls="tela-tier">Tier list</button><button role="tab" data-ic="mercado" data-px="24" data-aba="mercado" aria-selected="false" aria-controls="tela-mercado">Mercado</button><button role="tab" data-ic="lives" data-px="24" data-aba="lives" aria-selected="false" aria-controls="tela-lives">Lives</button><button role="tab" data-ic="historico" data-px="24" data-aba="historico" aria-selected="false" aria-controls="tela-historico">Histórico</button><button role="tab" data-ic="chave" data-px="24" data-aba="acessos" aria-selected="false" aria-controls="tela-acessos">Acessos</button></nav>
+  <button id="abrir" data-ic="/img/logo-bola-32.png" data-px="24" aria-expanded="false" aria-controls="painel" title="Abrir ou fechar o painel"><span id="abrir-texto">Painel</span></button>
+  <nav role="tablist" hidden><button role="tab" data-ic="casa" data-px="24" data-aba="inicio" aria-selected="true" aria-controls="tela-inicio">Início</button><button role="tab" data-ic="tier" data-px="24" data-aba="tier" aria-selected="false" aria-controls="tela-tier">Tier list</button><button role="tab" data-ic="mercado" data-px="24" data-aba="mercado" aria-selected="false" aria-controls="tela-mercado">Mercado</button><button role="tab" data-aba="lives" aria-selected="false" aria-controls="tela-lives">Lives</button><button role="tab" data-ic="historico" data-px="24" data-aba="historico" aria-selected="false" aria-controls="tela-historico">Histórico</button><button role="tab" data-ic="chave" data-px="24" data-aba="acessos" aria-selected="false" aria-controls="tela-acessos">Acessos</button></nav>
+  <button id="escolher-tela" aria-expanded="false" aria-controls="faixa" title="Escolher quantas contas aparecem e em que formato">Telas</button>
   <div id="fichas"></div>
   <div id="pontos"></div>
-  <p id="evento"></p>
+  <p id="evento" hidden><span></span><b></b></p>
   <button id="atualizar" data-ic="estrela" hidden>Atualizar agora</button>
+  <div id="janela" role="group" aria-label="Janela"><button type="button" data-janela="minimizar" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 16 16"><path d="M3 11h10v3H3z"/></svg></button><button type="button" data-janela="tamanho" aria-label="Aumentar ou diminuir" title="Aumentar ou diminuir"><svg viewBox="0 0 16 16"><path class="abre" d="M2 2h12v12H2zM5 6v5h6V6z"/><path class="volta" d="M5 1h10v10h-3v4H1V5h4zM4 9v3h5V9zM8 4v1h4v3h0V4z"/></svg></button><button type="button" data-janela="fechar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 16 16"><path d="M4.500 2 8 5.500 11.500 2 14 4.500 10.500 8 14 11.500 11.500 14 8 10.500 4.500 14 2 11.500 5.500 8 2 4.500z"/></svg></button></div>
 </header>
+<section id="faixa" aria-label="Opções de tela" hidden></section>
 <main id="painel" hidden>
   <div id="tela-inicio" role="tabpanel">
     <section id="cena" aria-label="Sua equipe principal"><div class="mapa"><div></div></div><div class="chao"></div><div class="brilhos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -83,4 +86,4 @@
   </div>
   <div id="tela-acessos" role="tabpanel" hidden></div>
 </main>
-<script src="base.js"></script><script src="icones.js"></script><script src="figuras.js"></script><script src="painel.js"></script><script src="cena.js"></script><script src="mapa.js"></script><script src="tier.js"></script><script src="telas.js"></script><script src="historico.js"></script><script src="acessos.js"></script></body></html>
+<script src="base.js"></script><script src="icones.js"></script><script src="figuras.js"></script><script src="painel.js"></script><script src="formatos.js"></script><script src="cena.js"></script><script src="mapa.js"></script><script src="tier.js"></script><script src="telas.js"></script><script src="historico.js"></script><script src="acessos.js"></script></body></html>
