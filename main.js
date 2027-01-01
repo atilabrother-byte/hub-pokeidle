@@ -200,7 +200,7 @@ const irPara = (aba, dado) => { mostrarPainel(true); win.webContents.send('ir', 
 
 ipcMain.on('animar', (event, on) => { if (fromPanel(event)) { ajustes.parado = on !== true; salvarAjustes(); tellPanel(); } });
 ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.marcar(nick, nome, on === true); salvarPosse(); tellPanel(); } });
-ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : arte.boneco(Number(id))) : null));
+ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : id === 'folha' ? arte.pixels(arte.publico()?.folha.url) : arte.boneco(Number(id))) : null));
 ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
 let classes;
 ipcMain.handle('tier', (event) => { if (!fromPanel(event) || !lista) return null; classes ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'classes.json'), 'utf8')).classes; return { ...lista, classes }; });
@@ -208,6 +208,12 @@ const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try {
 
 // Tier list: a copia que vem com o Deck, trocada pela do repositorio quando sai uma mais nova.
 const buscarJson = async (url) => { const r = await net.fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+async function buscarImagem(url) {
+  if (!String(url).startsWith('https://pokeidle.io/')) throw new Error('endereco');
+  const r = await net.fetch(url);
+  if (!r.ok) throw new Error(String(r.status));
+  return `data:${/\.webp/.test(url) ? 'image/webp' : 'image/png'};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
+}
 async function buscarLista() {
   lista ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'tierlist.json'), 'utf8'));
   try { const nova = await buscarJson(LISTA); if (Array.isArray(nova.pokemon) && nova.pokemon.length && nova.atualizado >= lista.atualizado) lista = nova; } catch { /* sem internet: fica a que tem */ }
@@ -465,7 +471,7 @@ function abrirGuardados() {
   posse = new Posse(lerJson('posse.json'));
   lugares = new Lugares(lerJson('lugares.json'));
   buscarJson('https://pokeidle.io/assets/world/map-markers.json').then((j) => { lugares.site = lerMarcadores(j); }).catch(() => {});
-  arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) });
+  arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) }, buscarImagem);
   escada = new Escada(lerJson('escada.json'));
   precos = new Precos(lerJson('precos.json'));
   cotacoes = new Cotacoes(lerJson('cotacoes.json'), buscarJson);

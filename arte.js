@@ -25,23 +25,23 @@ function juntarCatalogos({ atlas, lab, catalogos, indice }) {
 // Quadros do boneco andando, por direcao: 1 costas, 2 direita, 3 frente, 4 esquerda.
 function lerManifesto(m) {
   const categoria = Object.values(m?.categories ?? {})[0], dir = {};
-  let lado = 64, pagina = 0;
+  let lado = 64, alto = 64, pagina = 0;
   for (const [nome, a] of Object.entries(m?.assets ?? {})) {
     const fim = nome.split('/').pop().replace(/\.png$/, '');
     if (fim.endsWith('_template')) continue;
     const n = fim.split('_').map(Number), f = a.frames?.[0];
     if (!f || !(n[3] >= 1 && n[3] <= 4)) continue;
-    lado = a.width; pagina = f.page ?? 0;
+    lado = a.width; alto = a.height; pagina = f.page ?? 0;
     (dir[n[3]] ??= [])[n[0] - 1] = [f.x, f.y];
   }
   const p = categoria?.pages?.[pagina];
   if (!p || !Object.keys(dir).length) return null;
   for (const d in dir) dir[d] = dir[d].filter(Boolean);
-  return { url: pacote(p.image), largura: p.width, altura: p.height, lado, dir };
+  return { url: pacote(p.image), largura: p.width, altura: p.height, lado, alto, dir };
 }
 
 class Arte {
-  constructor(buscar, guardar) { this.buscar = buscar; this.guardar = guardar; this.figuras = new Map(); }
+  constructor(buscar, guardar, imagem) { this.imagem = imagem; this.buscar = buscar; this.guardar = guardar; this.figuras = new Map(); }
 
   // Ate 7 dias com a copia do disco, e procura nova a cada dia.
   async mapa() {
@@ -58,11 +58,15 @@ class Arte {
 
   publico() { const d = this.dados; return d?.figura ? { folha: d.folha, figura: d.figura, casas: d.casas } : null; }
 
+  // A imagem em texto, para a tela medir onde o pokemon esta dentro do quadro. So para medir; nao fica guardada.
+  pixels(url) { return this.imagem(url).catch(() => null); }
+
   async boneco(id) {
     const m = this.dados?.manifesto?.[id];
     if (!m) return null;
     if (!this.figuras.has(id)) this.figuras.set(id, this.buscar(pacote(m)).then(lerManifesto).catch(() => { this.figuras.delete(id); return null; }));
-    return this.figuras.get(id);
+    const f = await this.figuras.get(id);
+    return f && { ...f, dados: await this.pixels(f.url) };
   }
 }
 

@@ -17,7 +17,7 @@ body::before{content:"";position:fixed;inset:-64px;z-index:-1;background:conic-g
 ::-webkit-scrollbar{width:14px}::-webkit-scrollbar-track{background:var(--vao)}::-webkit-scrollbar-thumb{background:var(--mad);border:3px solid var(--vao);border-radius:6px}
 :focus-visible{outline:2px solid #fff;outline-offset:1px}
 #painel{max-width:1900px;padding-top:calc(var(--barra) + 22px)}
-.fig{display:inline-block;image-rendering:pixelated;background-repeat:no-repeat;flex:none;vertical-align:middle}
+.fig{display:inline-grid;place-items:center;flex:none;vertical-align:middle}.fig.pe,.mini-mapa .fig{align-items:end}.fig>i{display:block;image-rendering:pixelated;background-repeat:no-repeat}
 .ic{image-rendering:pixelated;object-fit:contain;flex:none;vertical-align:middle;pointer-events:none;filter:drop-shadow(0 1px 0 #0007)}.ic.redondo{image-rendering:auto;border-radius:50%}
 h1:has(.ic),h2:has(.ic),h3:has(.ic),dt,summary,.com-ic,.lista li>span:has(.ic),figcaption span:has(.ic){display:flex;align-items:center;gap:9px}h1:has(.ic){gap:12px}
 
@@ -115,11 +115,11 @@ dt{font:700 11px var(--titulo);text-transform:uppercase;letter-spacing:.3px;colo
 .area{--f:var(--mad-base);position:relative;display:grid;justify-items:center;align-content:start;padding:5px 5px 7px;border-radius:7px;background:var(--bt-mad);box-shadow:var(--bt-borda),0 2px 0 var(--mad-base);color:#fff;text-shadow:var(--fio);font:700 13px var(--titulo);transition:transform .15s var(--mola),filter .1s;min-width:0}
 .area small{font-size:11px;font-weight:700}.area:hover{filter:brightness(1.1);transform:translateY(-3px)}.area[aria-pressed=true]{--f:var(--rx-esc);background:var(--bt-rx);transform:translateY(-3px);box-shadow:var(--bt-borda),0 0 0 2px #fff,0 5px 0 var(--mad-base)}
 .mini-mapa{display:grid;place-items:end center;width:100%;height:76px;border-radius:4px;background-color:var(--vao);background-repeat:no-repeat;image-rendering:pixelated;box-shadow:inset 0 0 0 2px var(--mad-linha),inset 0 -26px 22px -10px #0009;margin-bottom:5px;overflow:hidden}.todas .mini-mapa{place-items:center}
-.mini-mapa .fig{margin-bottom:-4px}.mini-mapa .fig,.mini-mapa .ic{filter:drop-shadow(0 2px 0 #0009);transition:transform .25s var(--mola)}.area:hover .mini-mapa>*,.area[aria-pressed=true] .mini-mapa>*{transform:translateY(-5px) scale(1.18)}
+.mini-mapa .fig{margin-bottom:4px}.mini-mapa .fig,.mini-mapa .ic{filter:drop-shadow(0 2px 0 #0009);transition:transform .25s var(--mola)}.area:hover .mini-mapa>*,.area[aria-pressed=true] .mini-mapa>*{transform:translateY(-5px) scale(1.18)}
 #mapa-caixa{position:relative}.mapa-mundi{height:clamp(300px,50vh,560px);overflow:hidden;border-radius:6px;background:var(--vao);box-shadow:0 0 0 2px var(--mad-linha),0 3px 0 var(--mad-luz2);cursor:grab;touch-action:none}.arrastando{cursor:grabbing}
 #mapa-tela{position:relative;background-size:100% 100%;image-rendering:pixelated}
 .marcador{position:absolute;width:46px;height:46px;margin:-23px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--vao);box-shadow:0 0 0 2px var(--mad-linha),0 0 0 4px var(--t),0 3px 6px 3px #0006;transition:transform .15s var(--mola)}
-.marcador.tenho{background:#efe4d2}.marcador:hover{z-index:3;transform:scale(1.3)}.marcador .fig{pointer-events:none;position:absolute;left:50%;top:50%;margin:-38px}
+.marcador.tenho{background:#efe4d2}.marcador:hover{z-index:3;transform:scale(1.3)}.marcador .fig{pointer-events:none;position:absolute;left:50%;top:50%;margin:-30px}
 .brota .marcador{animation:brota .4s var(--mola) backwards;animation-delay:var(--d)}@keyframes brota{from{transform:scale(0)}}
 .mk-nv,.mk-tier{position:absolute;font:700 10px/1.6 var(--titulo);color:#fff;border-radius:4px;padding:0 5px;box-shadow:inset 0 0 0 1px var(--mad-linha)}.mk-nv{right:-9px;bottom:-7px;background:var(--mad)}.mk-tier{left:-7px;top:-7px;background:var(--t);color:#33202b;font-size:11px}
 #mapa-zoom{position:absolute;right:12px;top:12px;display:flex;gap:6px}#mapa-nota{position:absolute;left:12px;bottom:12px;max-width:70%;background:var(--vao);color:#fff;border-radius:6px;padding:7px 13px;box-shadow:inset 0 0 0 2px var(--mad-linha);font-size:14px}#mapa-nota:empty{display:none}

@@ -52,3 +52,7 @@ test('lives: avisa uma vez, e nunca clica', async () => {
   assert.equal(l.publico([]).Twitch.pontos, 400);
   assert.equal(l.publico([]).Twitch.canal, 'fulano');
 });
+test('boneco: quadro que nao e quadrado guarda largura e altura', () => {
+  const m = lerManifesto({ categories: { a: { pages: [{ image: '/assets-packs/i.webp', width: 200, height: 66 }] } }, assets: { '/x/1_1_1_3.png': { width: 32, height: 64, frames: [{ page: 0, x: 2, y: 2 }] } } });
+  assert.equal(m.lado, 32); assert.equal(m.alto, 64);
+});

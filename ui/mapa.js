@@ -13,7 +13,7 @@ const mapaRegiao = (() => {
   function miniatura(r) {
     const [arq, W, , [x, y, l]] = MAPAS[r], n = el('span', { className: 'mini-mapa' }), e = 190 / l;
     n.style.backgroundImage = `url("${PASTA}${arq}")`; n.style.backgroundSize = `${W * e}px auto`; n.style.backgroundPosition = `${-x * e}px ${-y * e}px`;
-    n.append(figuras.icone(MASCOTE[r], 84));
+    n.append(figuras.icone(MASCOTE[r], 60));
     return n;
   }
 
