@@ -64,8 +64,19 @@ function coletar() {
       };
       c.lives = { Twitch: live('twitch', 'tw'), Kick: live('kick', 'kk') };
       // Nome e nivel dos 5 da equipe, na ordem; o cartao grande e quem esta em campo.
-      c.time = [...d.querySelectorAll('#time > *')].map((p) => ({ texto: texto(p, '.pl-nome, .ativo-nome').replace(/\s+/g, ' '), nv: texto(p, '.pl-lv'), campo: p.id === 'ativo-card' })).filter((p) => p.nv);
+      c.time = [...d.querySelectorAll('#time > *')].map((p) => ({ texto: texto(p, '.pl-nome, .ativo-nome').replace(/\s+/g, ' '), nv: texto(p, '.pl-lv'), campo: p.id === 'ativo-card', id: p.dataset.id ?? '', nota: /N\s*(\d{1,2}[.,]\d{1,3})(?!\d)/.exec(p.textContent)?.[1] ?? '' })).filter((p) => p.nv);
       c.bonus = [...d.querySelectorAll('#tr-ativos .tr-ativo:not(.vip):not(.twitch):not(.kick) .tr-ativo-tempo[data-ate]')].map((b) => ({ nome: texto(b.parentElement, '.tr-ativo-nome').replace(/\s+/g, ' '), ate: Number(b.dataset.ate) || 0 }));
+      // Depot e Colecao, so enquanto ele esta com a janela aberta. Pagina unica e sem filtro = lista completa.
+      if (d.querySelector('#centro-depot-modal:not(.hidden)')) {
+        const lado = d.querySelector('#depot-lados .depot-lado.on')?.dataset.lado, linhas = [...d.querySelectorAll('#depot-guardados .poke-linha')];
+        const total = Number(texto(d, lado === 'colecao' ? '#depot-colecao-cnt' : '#depot-guardados-cnt').replace(/\D/g, ''));
+        if (lado === 'colecao' || lado === 'depot') c.guardados = { lado, completo: total === linhas.length, lista: linhas.map((p) => ({ id: p.dataset.id, texto: texto(p, '.pl-nome'), titulo: p.title.split('\n')[0], nv: texto(p, '.pl-lv'), nota: /N\s*(\d{1,2}[.,]\d{1,3})(?!\d)/.exec(p.textContent)?.[1] ?? '' })) };
+      }
+      // Lista oficial de canais, quando a janela do bonus de live esta aberta.
+      for (const [site, k] of [['Twitch', 'tw'], ['Kick', 'kk']]) {
+        const canais = [...d.querySelectorAll(`a.${k}-canal`)];
+        if (canais.length) (c.canais ??= {})[site] = canais.map((a) => ({ url: a.href, nome: texto(a, `.${k}-canal-nome`), aoVivo: a.classList.contains('ao-vivo'), pontos: a.classList.contains('com-pontos') }));
+      }
       const dia = d.querySelector('#cena-dia-tipo:not(.hidden)');
       c.tipoDia = dia?.title ?? '';
       const passe = d.querySelector('#btn-passe'), votar = d.querySelector('#btn-votar');
@@ -110,7 +121,10 @@ class Ritmo {
     const saida = { ...c, nivel, coins, xp, xpHora: null, coinsHora: null };
     saida.boost = inteiro(/([\d.,]+)\s*$/.exec(c.boostTexto ?? '')?.[1]);
     saida.mult = multiplicador(nivel, saida.boost);
-    saida.time = (c.time ?? []).map((p) => ({ nome: p.texto.replace(/\s*Nv\.?\s*[\d.]+.*$/, ''), nivel: inteiro(p.nv.replace(/^\D+/, '')), campo: p.campo }));
+    const semNivel = (t) => t.replace(/\s*Nv\.?\s*[\d.]+.*$/s, '').replace(/\s*\+\d+\b/g, '').trim(), nivelDe = (p) => inteiro(p.nv.replace(/^\D+/, '')), notaDe = (p) => (p.nota ? Number(p.nota.replace(',', '.')) : null);
+    saida.time = (c.time ?? []).map((p) => ({ id: p.id, nome: semNivel(p.texto), nivel: nivelDe(p), nota: notaDe(p), campo: p.campo }));
+    // Com apelido, a dica da linha comeca pelo nome da especie; sem apelido, comeca pelo Poder.
+    if (c.guardados) saida.guardados = { ...c.guardados, lista: c.guardados.lista.map((p) => ({ id: p.id, nome: /\d/.test(p.titulo) || !p.titulo ? semNivel(p.texto) : p.titulo, nivel: nivelDe(p), nota: notaDe(p) })) };
     saida.pvp = c.pvp && c.pvp.pr ? { ...c.pvp, pr: Number(c.pvp.pr) } : null;
     if (!c.jogando || !c.nick || !nivel) return saida;
     const mult = saida.mult; // Boost mudou: o ritmo antigo nao vale mais

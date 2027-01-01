@@ -1,0 +1,142 @@
+// Aba Tier list. "forca" e estimativa; so "vitorias" e "lutas" sao medidas, e a tela diz isso.
+{
+  const CORES = { Normal: '#a8a77a', Fogo: '#ee8130', 'Água': '#6390f0', Elétrico: '#f7d02c', Planta: '#7ac74c', Gelo: '#96d9d6', Lutador: '#e0574f', Veneno: '#c06bbd', Terra: '#e2bf65', Voador: '#a98ff3', Psíquico: '#f95587', Inseto: '#a6b91a', Pedra: '#c9b04e', Fantasma: '#9a7fc4', Dragão: '#8f6bff', Sombrio: '#a08672', Aço: '#b7b7ce', Fada: '#e69ac4' };
+  const TIERS = ['S', 'A', 'B', 'C', 'D'], PAGINA = 48;
+  const f = { uso: 'pvp', forma: 'melhor', meus: 'todos', calculo: false, regiao: '', tipo: '', busca: '' }, abertos = {};
+  let lista = null, temHunt = false;
+  const data = (t) => t?.split('-').reverse().join('/') ?? '';
+  const virgula = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  // A pontuacao de uma forma no uso e na regiao escolhidos. Sem dado, a forma fica de fora.
+  function ponto(forma) {
+    const p = f.uso === 'hunt' ? forma.hunt : forma.pvp ?? forma;
+    if (!p) return null;
+    const faixa = f.regiao && f.regiao !== 'Outland' ? f.regiao : null;
+    const forca = faixa ? p.forcaPorFaixa?.[faixa] : p.forca, tier = faixa ? p.tierPorFaixa?.[faixa] : p.tier;
+    return forca == null ? null : { forca, tier };
+  }
+
+  function escolher() {
+    const saida = [], busca = figuras.chave(f.busca);
+    for (const p of lista.pokemon) {
+      if (f.regiao === 'Outland' && p.regiao !== 'Outland') continue;
+      if (!f.calculo && !p.provado && f.uso === 'pvp') continue;
+      const donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
+      if ((f.meus === 'tenho' && !donos.length) || (f.meus === 'falta' && donos.length)) continue;
+      if (busca && !figuras.chave(p.nome).includes(busca)) continue;
+      let melhor = null;
+      for (const forma of p.formas) {
+        if ((f.forma === 'base' && forma.mega) || (f.forma === 'mega' && !forma.mega)) continue;
+        if (f.tipo && !(forma.tipos ?? p.tipos).includes(f.tipo)) continue;
+        const v = ponto(forma);
+        if (v && (!melhor || v.forca > melhor.forca)) melhor = { ...v, p, forma, donos };
+      }
+      if (melhor) saida.push(melhor);
+    }
+    return saida.sort((a, b) => b.forca - a.forca);
+  }
+
+  const bolinhas = (donos) => el('span', { className: 'donos' }, ...donos.map((d) => el('i', { className: cor(d.nick), title: `${d.nick}${d.nivel ? `: nível ${inteiro(d.nivel)}` : ''}` })));
+  function peca({ p, forma, forca, donos }, i) {
+    const t = forma.tipos ?? p.tipos;
+    const b = el('button', { type: 'button', className: `peca${donos.length ? ' tenho' : ''}`, dados: { chave: forma.nome }, title: `${forma.nome}: ${t.join(' e ')}` }, figuras.icone(forma.nome, 64), el('b', { textContent: forma.nome }), el('span', { className: 'forca', textContent: virgula(forca) }), bolinhas(donos));
+    b.style.setProperty('--c1', CORES[t[0]]); b.style.setProperty('--c2', CORES[t[1] ?? t[0]]); b.style.setProperty('--i', Math.min(i, 24));
+    return b;
+  }
+
+  // Ao filtrar, quem continua na lista desliza ate o lugar novo; quem chega aparece crescendo.
+  function mover(antes) {
+    if (!document.body.classList.contains('vivo') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let n = 0;
+    for (const b of $('tiers').querySelectorAll('.peca')) {
+      const r = b.getBoundingClientRect();
+      if (r.top > innerHeight || r.bottom < 0) continue;
+      if (++n > 70) break;
+      const v = antes.get(b.dataset.chave);
+      if (v) b.animate([{ transform: `translate(${v.left - r.left}px, ${v.top - r.top}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      else b.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: Math.min(n * 8, 240), easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
+    }
+  }
+
+  function desenharLista(animado = true) {
+    if (!lista) return;
+    const antes = new Map([...$('tiers').querySelectorAll('.peca')].map((b) => [b.dataset.chave, b.getBoundingClientRect()]));
+    const todos = escolher();
+    for (const g of ['uso', 'forma', 'meus', 'regiao', 'tipo']) for (const b of document.querySelectorAll(`#filtros [data-${g}]`)) b.setAttribute('aria-pressed', String(b.dataset[g] === f[g]));
+    const r = lista.regioes.find((x) => x.nome === f.regiao);
+    const onde = f.regiao === 'Outland' ? 'da Outland' : r ? `que dá para ter até ${r.nome}${r.ate ? `, do nível 1 ao ${inteiro(r.ate)}` : ''}` : 'de todas as regiões';
+    $('tier-resumo').textContent = todos.length ? `${inteiro(todos.length)} pokémon ${onde}${f.tipo ? `, do tipo ${f.tipo}` : ''}. O número é a força estimada.` : 'Nenhum pokémon com esses filtros.';
+    $('tiers').replaceChildren(...TIERS.map((t) => {
+      const grupo = todos.filter((x) => x.tier === t);
+      if (!grupo.length) return '';
+      const n = abertos[t] ?? PAGINA;
+      return el('section', { className: `tier t${t}` }, el('h2', { textContent: t, ariaLabel: `Tier ${t}` }), el('div', { className: 'pecas' }, ...grupo.slice(0, n).map(peca), ...(grupo.length > n ? [el('button', { type: 'button', className: 'mais', dados: { mais: t }, textContent: `Mais ${inteiro(grupo.length - n)}` })] : [])));
+    }));
+    if (animado) mover(antes);
+  }
+
+  const STATUS = [['hp', 'HP'], ['atk', 'Ataque'], ['def', 'Defesa'], ['spa', 'Ataque Esp.'], ['spd', 'Defesa Esp.'], ['spe', 'Velocidade']];
+  const barra = (nome, v, max, texto) => { const i = el('i'); i.style.setProperty('--p', Math.max(0, Math.min(1, v / max))); return el('li', {}, el('span', { textContent: nome }), el('div', { className: 'trilho' }, i), el('b', { textContent: texto ?? inteiro(v) })); };
+  const selo = (t) => { const n = el('span', { className: 'tipo', textContent: t }); n.style.setProperty('--c1', CORES[t]); return n; };
+
+  async function abrirFicha(nome) {
+    const p = lista.pokemon.find((x) => x.formas.some((y) => y.nome === nome)), forma = p?.formas.find((x) => x.nome === nome);
+    if (!p) return;
+    const tipos = forma.tipos ?? p.tipos, v = ponto(forma) ?? forma, d = $('ficha'), faixas = (f.uso === 'hunt' ? forma.hunt : forma.pvp ?? forma)?.forcaPorFaixa ?? {};
+    d.style.setProperty('--c1', CORES[tipos[0]]); d.style.setProperty('--c2', CORES[tipos[1] ?? tipos[0]]);
+    const passos = (p.evolucoes ?? []).map((e) => `${e.para} no nível ${inteiro(e.nivel)}`);
+    const nivelHunt = p.nivelHunt ? `${inteiro(p.nivelHunt)}${p.nivelHuntAproximado ? ' ou mais' : ''}` : null;
+    const lugar = el('div', { className: 'pedestal' }, el('div', { className: 'raios' }), el('div', { className: 'sombra' }));
+    const contas = Object.keys(Object.fromEntries(estado.contas.filter((c) => c.nick).map((c) => [c.nick, 1]))), donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
+    d.replaceChildren(
+      el('button', { type: 'button', className: 'fechar', textContent: '✕', ariaLabel: 'Fechar', onclick: () => d.close() }), lugar,
+      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), el('span', { className: `tier-selo t${v.tier}`, textContent: `Tier ${v.tier}` })),
+        el('p', { className: 'suave', textContent: [`Força estimada ${virgula(v.forca)}.`, forma.mega ? 'Força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
+        el('ul', { className: 'lista' }, el('li', {}, 'Passiva de PvP', el('b', { textContent: p.passivaPvp ?? 'não tem' })),
+          ...(p.capturar ? [el('li', {}, 'Hunt', el('b', { textContent: `${p.capturar}, ${p.regiao}${nivelHunt ? `, nível ${nivelHunt}` : ''}` }))] : []), ...(passos.length ? [el('li', {}, 'Evolui para', el('b', { textContent: juntar(passos) }))] : [])),
+        el('h3', { textContent: 'Nas suas contas' }), el('div', { className: 'fila', id: 'ficha-contas' }, ...(contas.length ? contas.map((n) => {
+          const x = donos.find((y) => y.nick === n);
+          return el('button', { type: 'button', className: `dono ${cor(n)}`, ariaPressed: String(!!x), disabled: !!x && !x.mao, title: x && !x.mao ? 'Lido do jogo' : 'Clique para marcar ou desmarcar', onclick: () => { hub.tenho(n, p.nome, !x); setTimeout(() => abrirFicha(nome), 120); } }, el('i'), el('b', { textContent: n }), x ? (x.nivel ? `nível ${inteiro(x.nivel)}${x.nota ? `, nota ${x.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : ''}` : 'marcado por você') : 'não tem');
+        }) : [el('p', { className: 'suave', textContent: 'As contas aparecem quando estiverem abertas.' })])),
+        el('h3', { textContent: 'Status base' }), el('ul', { className: 'barras' }, ...STATUS.map(([k, n]) => barra(n, forma.base?.[k] ?? 0, 200))),
+        ...(Object.keys(faixas).length ? [el('h3', { textContent: 'Força por região' }), el('ul', { className: 'barras' }, ...lista.regioes.filter((r) => faixas[r.nome] != null).map((r) => barra(`Até ${r.nome}`, faixas[r.nome] - 30, 40, virgula(faixas[r.nome]))))] : [])));
+    if (!d.open) d.showModal();
+    const b = el('button', { type: 'button', className: 'boneco', title: 'Clique', onclick: () => uma(b, 'pula') }, await figuras.andar(forma.nome, 192, 3));
+    lugar.append(b);
+    figuras.correr(document.body.classList.contains('vivo'));
+  }
+
+  async function preparar() {
+    lista ??= await hub.tier();
+    if (!lista) return;
+    temHunt = lista.pokemon.some((p) => p.formas.some((x) => x.hunt));
+    document.querySelector('[data-uso="hunt"]').hidden = !temHunt;
+    $('tier-data').textContent = `Atualizada em ${data(lista.atualizado)}. Clique num pokémon para ver a ficha.`;
+    const botao = (grupo, valor, texto, sub) => el('button', { type: 'button', className: 'chip', dados: { [grupo]: valor } }, texto, ...(sub ? [el('small', { textContent: sub })] : []));
+    $('f-regiao').replaceChildren(botao('regiao', '', 'Todas as regiões'), ...lista.regioes.map((r) => botao('regiao', r.nome, `Até ${r.nome}`, r.ate ? `nível ${inteiro(r.ate)}` : `${inteiro(r.de)} ou mais`)), botao('regiao', 'Outland', 'Só Outland', 'nível 150'));
+    $('f-tipo').replaceChildren(botao('tipo', '', 'Todos os tipos'), ...Object.keys(CORES).map((t) => { const b = botao('tipo', t, t); b.style.setProperty('--c1', CORES[t]); b.classList.add('tipo'); return b; }));
+    const m = lista.medidoOuEstimado ?? {};
+    $('tier-nota').replaceChildren(...[lista.comoFoiCalculada, lista.comoFoiCalculadaPvp ?? 'A Passiva de PvP aparece na ficha de cada pokémon, mas a força ainda não separa o peso dela.', lista.comoFoiCalculadaHunt, 'Medido: a porcentagem de vitórias no Diamante e o número de lutas. Estimado: a força, a força por região e as megas.', lista.observacao?.replace(/"provado"[^.]*\./, 'Com prova: 20 ou mais lutas reais analisadas.'), m.megas?.replace(/^Estimado: /, 'Megas: '), `Fonte: ${lista.fonte}.`].filter(Boolean).map((t) => el('p', { textContent: t })));
+    desenharLista(false);
+  }
+
+  let posseAntes = '';
+  desenhos.push((e) => { const agora = JSON.stringify(e.posse ?? {}); if (aba === 'tier' && agora !== posseAntes) { posseAntes = agora; desenharLista(false); } });
+  addEventListener('aba', () => { if (aba === 'tier') preparar(); else if ($('ficha').open) $('ficha').close(); });
+  addEventListener('figuras', () => { if (aba === 'tier') desenharLista(false); });
+  $('filtros').onclick = (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    for (const g of ['uso', 'forma', 'meus', 'regiao', 'tipo']) if (b.dataset[g] !== undefined) f[g] = f[g] === b.dataset[g] && (g === 'regiao' || g === 'tipo') ? '' : b.dataset[g];
+    for (const t in abertos) delete abertos[t];
+    desenharLista();
+  };
+  $('f-calculo').onchange = (ev) => { f.calculo = ev.target.checked; desenharLista(); };
+  let esperaBusca;
+  $('f-busca').oninput = (ev) => { f.busca = ev.target.value; clearTimeout(esperaBusca); esperaBusca = setTimeout(desenharLista, 150); };
+  $('tiers').onclick = (ev) => {
+    const mais = ev.target.closest('[data-mais]'), b = ev.target.closest('.peca');
+    if (mais) { abertos[mais.dataset.mais] = 999; desenharLista(); } else if (b) abrirFicha(b.dataset.chave);
+  };
+  $('ficha').onclick = (ev) => { if (ev.target === $('ficha')) $('ficha').close(); };
+}

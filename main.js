@@ -5,6 +5,9 @@ const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { Arte } = require('./arte');
+const { Lives } = require('./lives');
+const { Posse } = require('./posse');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
@@ -32,6 +35,10 @@ const COPIA_MS = 30_000;
 const ABERTURA_MS = 1_100; // a Pokebola abre antes de o jogo aparecer
 const BONUS_MS = 10 * 60_000; // avisa antes de um bonus acabar
 
+const LISTA = 'https://raw.githubusercontent.com/atilabrother-byte/hub-pokeidle/main/dados/tierlist.json', LISTA_MS = 6 * 36e5;
+const MERCADO = 'https://pokeidlelab.com.br', MERCADO_MS = 10 * 60_000; // fecha o site depois disso sem ser visto
+const LIVES_MS = 15_000;
+
 let win, mini, game, retry, abrindo = true, painel = false, contas = [], online = null, updateReady = false, quitting = false, recarregou = 0;
 
 const ninguem = () => powerMonitor.getSystemIdleTime() >= PARADO_S;
@@ -44,6 +51,82 @@ function layout() {
   const [width, height] = win.getContentSize();
   game.setBounds({ x: 0, y: BARRA, width, height: Math.max(0, height - BARRA) });
   game.setVisible(!painel && !abrindo);
+  // Lives e Mercado so aparecem no espaco que a aba reserva. Escondida, a live fica pequena: a qualidade automatica cai junto.
+  const noPalco = (tela, nome) => {
+    const ver = painel && palco?.qual === nome;
+    tela.setBounds(ver ? palco.area : { x: 0, y: BARRA, width: 426, height: 240 });
+    tela.setVisible(ver && !falhou.has(tela));
+  };
+  for (const [site, tela] of lives?.telas ?? []) noPalco(tela, site);
+  if (mercado) {
+    noPalco(mercado, 'Mercado');
+    clearTimeout(fechaMercado);
+    if (!(painel && palco?.qual === 'Mercado')) fechaMercado = setTimeout(() => { win.contentView.removeChildView(mercado); mercado.webContents.close(); mercado = null; }, MERCADO_MS);
+  }
+}
+
+let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista;
+const falhou = new Set();
+const novaTela = (partition) => {
+  const tela = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, backgroundThrottling: false } });
+  tela.webContents.session.setPermissionRequestHandler((_c, permission, done) => done(permission === 'fullscreen'));
+  tela.setBackgroundColor('#151013');
+  win.contentView.addChildView(tela);
+  // Site fora do ar: some da frente, mostra o recado do painel e tenta de novo.
+  const c = tela.webContents;
+  c.on('did-fail-load', (_e, code, _d, url, principal) => { if (!principal || code === -3) return; falhou.add(tela); layout(); setTimeout(() => { if (!c.isDestroyed() && falhou.has(tela)) c.loadURL(url).then(() => { falhou.delete(tela); layout(); }, () => {}); }, 30_000); });
+  c.on('did-navigate', () => { if (!falhou.delete(tela)) return; layout(); });
+  return tela;
+};
+ipcMain.on('palco', (event, qual, area) => {
+  if (!fromPanel(event)) return;
+  const n = ['x', 'y', 'width', 'height'].map((k) => Math.round(Number(area?.[k])));
+  palco = ['Twitch', 'Kick', 'Mercado'].includes(qual) && n.every((v) => Number.isFinite(v) && v >= 0) ? { qual, area: { x: n[0], y: Math.max(BARRA, n[1]), width: n[2], height: n[3] } } : null;
+  layout();
+});
+
+// Mercado: o site do PokeIdle Lab, como ele e, numa tela do Deck. Nada e copiado.
+ipcMain.on('mercado', (event, pagina) => {
+  if (!fromPanel(event) || !/^[a-z-]{2,20}$/.test(pagina)) return;
+  const nova = !mercado;
+  if (nova) {
+    mercado = novaTela('persist:mercado');
+    const c = mercado.webContents, dele = (url) => { try { return new URL(url).origin === MERCADO; } catch { return false; } };
+    c.setWindowOpenHandler(({ url }) => { if (dele(url)) c.loadURL(url); else openOutside(url); return { action: 'deny' }; });
+    c.on('will-navigate', (ev) => { if (!dele(ev.url)) { ev.preventDefault(); openOutside(ev.url); } });
+    if (!c.session.listenerCount('will-download')) c.session.on('will-download', (ev) => ev.preventDefault());
+  }
+  if (nova || paginaMercado !== pagina) mercado.webContents.loadURL(`${MERCADO}/#${pagina}`).catch(() => {});
+  paginaMercado = pagina;
+  layout();
+});
+
+function abrirLives() {
+  lives = new Lives({
+    ver: () => novaTela('persist:lives'), fora: openOutside, mudou: () => { layout(); tellPanel(); },
+    guardar: { ler: () => lerJson('lives.json'), gravar: (d) => { try { gravar('lives.json', JSON.stringify(d)); } catch { /* vale ate fechar */ } } },
+    aviso: (titulo, texto, site) => avisar(titulo, texto, () => irPara('lives', site)),
+  });
+  lives.tirar = (tela) => win.contentView.removeChildView(tela);
+  lives.comecar();
+  let lendoLives = false;
+  setInterval(async () => { if (lendoLives) return; lendoLives = true; try { await lives.ler(contas, Date.now()); tellPanel(); } catch { /* le na proxima volta */ } finally { lendoLives = false; } }, LIVES_MS);
+}
+const acoesLive = { ligar: (site, canal) => lives.ligar(site, canal), desligar: (site) => lives.desligar(site), entrar: (site) => lives.entrar(site), recarregar: (site) => lives.recarregar(site) };
+ipcMain.handle('live', (event, acao, site, canal) => (fromPanel(event) && Object.hasOwn(acoesLive, acao) ? acoesLive[acao](site, canal) : { erro: 'Não permitido.' }));
+const irPara = (aba, dado) => { mostrarPainel(true); win.webContents.send('ir', aba, dado); };
+
+ipcMain.on('animar', (event, on) => { if (fromPanel(event)) { ajustes.parado = on !== true; salvarAjustes(); tellPanel(); } });
+ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.marcar(nick, nome, on === true); salvarPosse(); tellPanel(); } });
+ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : arte.boneco(Number(id))) : null));
+ipcMain.handle('tier', (event) => (fromPanel(event) ? lista : null));
+const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try { gravar('posse.json', JSON.stringify(posse.dados())); } catch { posse.mudou = true; } };
+
+// Tier list: a copia que vem com o Deck, trocada pela do repositorio quando sai uma mais nova.
+const buscarJson = async (url) => { const r = await net.fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+async function buscarLista() {
+  lista ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'tierlist.json'), 'utf8'));
+  try { const nova = await buscarJson(LISTA); if (Array.isArray(nova.pokemon) && nova.pokemon.length && nova.atualizado >= lista.atualizado) lista = nova; } catch { /* sem internet: fica a que tem */ }
 }
 
 function reloadSoon() {
@@ -163,9 +246,9 @@ function tellPanel() {
   mini?.webContents.send('estado', { contas: contas.map(({ vaga, nick, nivel, jogando, atencao, situacao }) => ({ vaga, nick, nivel, jogando, atencao, situacao })), online });
   contarPainel();
 }
-const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha,
+const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, lives: lives?.publico(contas) ?? null,
   // O que e grande so vai com o painel aberto.
-  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas } : {}) });
+  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas, posse: posse.lista() } : {}) });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
@@ -274,6 +357,10 @@ function abrirGuardados() {
   metas = lerJson('metas.json');
   diario = new Diario(lerJson('diario.json'));
   ajustes = lerJson('ajustes.json');
+  posse = new Posse(lerJson('posse.json'));
+  arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) });
+  buscarLista();
+  setInterval(buscarLista, LISTA_MS);
   discord = new Discord({
     ler: () => (fs.existsSync(arquivo('discord.cofre')) ? safeStorage.decryptString(fs.readFileSync(arquivo('discord.cofre'))) : ''),
     gravar: (link) => gravar('discord.cofre', safeStorage.encryptString(link)),
@@ -299,9 +386,9 @@ ipcMain.handle('discord', async (event, acao, link) => {
     return await discord.ligar(link);
   } catch { return { erro: 'Não consegui guardar o link neste computador.' }; } finally { tellPanel(); }
 });
-const avisar = (title, body) => {
+const avisar = (title, body, aoClicar) => {
   const n = new Notification({ title, body });
-  n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); });
+  n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); aoClicar?.(); });
   n.show();
 };
 
@@ -360,6 +447,7 @@ async function ler() {
     const lidas = await game.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: `(${coletar})()` }]);
     const agora = Date.now(), antes = contas;
     contas = lidas.map((c) => ({ ...ritmo.somar(c, agora, metas[c.nick]), estoque: consumo.somar(c, agora) }));
+    posse.somar(contas); salvarPosse();
     conferir(antes, agora);
     tellPanel();
   } catch { /* pagina trocando: le de novo na proxima volta */ } finally { lendo = false; }
@@ -386,5 +474,5 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('before-quit', () => { if (historico) salvarHistorico(); });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); abrirGuardados(); manterInicio(); create(); janelinha(!!ajustes.janelinha); startUpdates(); });
+  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); abrirGuardados(); manterInicio(); create(); abrirLives(); janelinha(!!ajustes.janelinha); startUpdates(); });
 }

@@ -50,7 +50,7 @@ function cartao(c, i) {
   n.append(el('div', { className: 'objetivo' }, el('div', {}, botaoMeta(c), el('b', { textContent: c.meta ? falta(c.meta) : '' })), el('div', { className: 'trilho' }, barra)));
   if (grande && c.alvo) n.append(el('p', { className: 'suave', textContent: `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}` }));
   const time = (c.time ?? []).filter((p) => grande || p.campo);
-  if (time.length) n.append(el('div', { className: 'time' }, ...time.map((p) => el('span', { className: p.campo ? 'campo' : '', title: p.campo ? 'Em campo' : '' }, `${p.nome} ${p.nivel == null ? '' : inteiro(p.nivel)}`))));
+  if (time.length) n.append(el('div', { className: 'time' }, ...time.map((p) => el('span', { className: p.campo ? 'campo' : '', title: p.campo ? 'Em campo' : '' }, figuras.icone(p.nome, 32), `${p.nome} ${p.nivel == null ? '' : inteiro(p.nivel)}`))));
   if (grande) n.append(grafico(el('span', { className: 'suave', textContent: 'XP por hora, últimas 24 horas' }), c.nick, estado.horas ?? [], 'x', 1));
   const bonus = bonusDe(c);
   if (bonus.length) n.append(el('p', { className: 'rodape', textContent: bonus.join(' · ') }));
@@ -110,7 +110,7 @@ const tabela = (titulos, linhas) => el('table', { className: 'tabela' }, el('the
 // Sugestoes tiradas so do que esta na tela do jogo.
 const ESSENCIAIS = ['pocao', 'revive', 'voltarHunt', 'melhorHunt'];
 const pesada = (m) => m && (m.livre / m.total < 0.1 || m.usa / m.total > 0.5);
-function dicas({ contas, memoria }) {
+function dicas({ contas, memoria, lives }) {
   const lista = [], dica = (nick, texto) => lista.push(el('li', {}, el('span', {}, el('b', { textContent: nick }), ` ${texto}`)));
   for (const c of contas) {
     const nick = nomeDe(c);
@@ -124,6 +124,12 @@ function dicas({ contas, memoria }) {
     const noAr = Object.entries(c.lives ?? {}).filter(([, l]) => l?.situacao === 'aovivo').map(([nome]) => nome);
     if (noAr.length) dica(nick, `pode ganhar bônus: tem live agora na ${juntar(noAr)}.`);
     if (c.vip && c.vipAte && c.vipAte - Date.now() < 3 * 864e5) dica(nick, 'está com o VIP perto de vencer.');
+  }
+  for (const [site, l] of Object.entries(lives ?? {})) {
+    if (!l.aberta) continue;
+    if (l.resgate?.hora) dica(site, `tem ${inteiro(l.pontos)} pontos: dá para ${l.resgate.horas} ${l.resgate.horas === 1 ? 'hora' : 'horas'} de +15% de XP. Resgate na aba Lives.`);
+    if (l.bau) dica(site, 'está com o baú de +50 pontos aberto. Pegue na aba Lives.');
+    if (l.caiu) dica(site, 'ficou sem live. Escolha outro canal na aba Lives.');
   }
   if (pesada(memoria)) dica('O computador', 'está com pouca memória livre. Ligue o Modo Economia do Multi nas contas de farm.');
   if (!lista.length) lista.push(el('li', { className: 'bem', textContent: contas.length ? 'Tudo certo. As contas estão jogando com as automações principais ligadas.' : 'Feche o painel e entre nas suas contas. Elas aparecem aqui sozinhas.' }));
@@ -159,7 +165,11 @@ function desenhar(e) {
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Painel';
   $('atualizar').hidden = !e.updateReady;
+  document.body.classList.toggle('vivo', e.painel && !e.escondido && e.animar !== false);
+  document.body.classList.toggle('parado', e.animar === false);
+  figuras.correr(document.body.classList.contains('vivo'));
   if (e.escondido) return;
+  trocar($('pontos'), pontosNaBarra(e));
   trocar($('fichas'), e.online === false ? [el('span', { className: 'ficha' }, luz(false), 'Sem conexão, tentando de novo')]
     : e.contas.map((c) => el('span', { className: 'ficha' }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
   const evento = contas.find((c) => c.evento)?.evento, tipo = contas.find((c) => c.tipoDia)?.tipoDia;
@@ -179,6 +189,7 @@ function desenhar(e) {
   $('discord-texto').textContent = e.discord ? 'Ligado. Quando uma conta parar por mais de 1 minuto, chega uma mensagem no seu Discord.' : 'Receba no celular quando uma conta parar. Só saem o nome da conta e o motivo.';
   $('com-windows').checked = e.comWindows;
   $('janelinha').checked = e.janelinha;
+  $('animar').checked = e.animar !== false;
   const giga = (n) => (n / 2 ** 30).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   $('memoria').textContent = e.memoria ? `O Deck usa ${giga(e.memoria.usa)} de ${giga(e.memoria.total)} GB de memória. Livres no computador: ${giga(e.memoria.livre)} GB.${pesada(e.memoria) ? ' Está pesado: ligue o Modo Economia do Multi.' : ''}` : '';
   $('versao').textContent = `Deck Pokeidle ${e.versao}. F5 recarrega o jogo.`;
@@ -187,6 +198,7 @@ function desenhar(e) {
   animar(e);
 }
 const entrada = () => uma($(`tela-${aba}`), 'entra');
+const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}${l.resgate?.hora || l.bau ? ' chama' : ''}`, dados: { site }, title: 'Abrir a live' }, el('b', { textContent: site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos), ...(l.bau ? [el('em', { textContent: 'baú +50' })] : l.resgate?.hora ? [el('em', { textContent: 'resgatar' })] : [])));
 
 function mudarAba(id) {
   if (id === aba) return;
@@ -217,6 +229,7 @@ $('notas').onblur = salvarNotas;
 $('abrir').onclick = () => { salvarNotas(); hub.painel(!estado.painel); };
 addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel) { salvarNotas(); hub.painel(false); } });
 $('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
+$('animar').onchange = (ev) => hub.animar(ev.target.checked);
 $('janelinha').onchange = (ev) => hub.janelinha(ev.target.checked);
 $('discord-forma').onsubmit = async (ev) => {
   ev.preventDefault();
