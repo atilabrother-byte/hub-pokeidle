@@ -44,11 +44,6 @@ const falta = (m) => (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo');
 const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, typeof icone === 'string' ? ic(icone, 24) : icone, nome), el('dd', { textContent: valor, className: classe }));
 const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, title: 'Clique para escolher outro nível' }, ac('lapis', 15), c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível');
 
-// As contas rodam juntas na mesma pagina: a memoria do jogo e medida, a parte de cada uma e estimada.
-function pesoDe(c) {
-  const total = estado.contas.reduce((t, x) => t + (x.jogando ? x.tamanho ?? 0 : 0), 0);
-  return estado.memoria?.jogo && total && c.tamanho ? Math.round(estado.memoria.jogo / 2 ** 20 * c.tamanho / total / 10) * 10 : null;
-}
 function cartao(c, i) {
   const grande = i === 0;
   const n = el('article', { className: `cartao conta cor${Math.min(i, 3)}${grande ? ' principal' : ''}${bem(c) ? '' : ' parada'}`, dados: { chave: nomeDe(c) } });
@@ -64,8 +59,6 @@ function cartao(c, i) {
   if (pocao) nums.push(pocao.dura ? numero('Poções duram', tempo(pocao.dura), 'pocao') : numero('Poções', pocao.n, 'pocao'));
   const s = estado.seguidas?.[c.nick], quedas = (estado.paradas ?? []).filter((p) => p.nick === c.nick).length;
   if (s) { const t = numero('Sem parar há', s.ate - s.de < 6e4 ? 'agora' : tempo(s.ate - s.de), ac('relogio', 20), quedas ? 'quedas' : ''); t.title = quedas ? `Parou ${quedas} ${quedas === 1 ? 'vez' : 'vezes'} nas últimas 24 horas. Veja no Histórico.` : 'Nenhuma parada nas últimas 24 horas.'; nums.push(t); }
-  const peso = pesoDe(c);
-  if (peso) { const t = numero('Peso no PC', `${peso.toLocaleString('pt-BR')} MB`, ac('memoria', 20), 'peso'); t.title = 'Memória que o jogo usa neste computador, dividida pelo tamanho de cada conta na página. É uma estimativa.'; nums.push(t); }
   n.append(el('dl', { className: 'numeros' }, ...nums));
   const barra = el('i');
   barra.style.setProperty('--p', c.meta ? Math.min(1, c.nivel / c.meta.meta) : 1);
