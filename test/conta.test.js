@@ -13,3 +13,9 @@ test('converte com as cotacoes e deixa vazio o que nao da', () => {
   const r = converter(1000, 'gemas', t); assert.deepEqual([r.coins, r.dolar, r.real, r.diamantes], [2e9, 10, 50, 125]);
   assert.equal(converter(10, 'diamantes', t).real, 5); assert.equal(converter(5e6, 'coins', { ...t, coinsPorGema: null }).gemas, null);
 });
+test('a queima arredonda como o jogo e segue a faixa do pokemon em Gemas', () => {
+  const { queima, sobra, anunciarPor } = require('../ui/conta');
+  assert.equal(sobra(100), 85); assert.equal(queima(101), 16); assert.equal(anunciarPor(85), 100);
+  assert.equal(sobra(10000, 'pokemon-gemas'), 9110); assert.equal(sobra(10000, 'itens-gemas'), 8500); assert.equal(queima(0), 0);
+  for (const t of ['coins', 'pokemon-gemas']) for (const q of [1, 7, 435, 4485, 4486, 9110, 47600000]) { const p = anunciarPor(q, t); assert.ok(sobra(p, t) >= q && sobra(p - 1, t) < q, `${t} ${q}`); }
+});

@@ -1,7 +1,7 @@
 // Calculadora e bloco de notas: abrem por cima do jogo, ao lado do botao Abrir o Deck.
 {
-  const NOMES = { coins: 'Coins', gemas: 'Gemas', diamantes: 'Diamantes', real: 'Reais', dolar: 'Dólares' }, TAXA = 0.15;
-  let aberta = '', moeda = 'coins', modo = 'trocar', valor = 0, tabela = { dolar: null, faixas: null, gema: null, mercado: null };
+  const NOMES = { coins: 'Coins', gemas: 'Gemas', diamantes: 'Diamantes', real: 'Reais', dolar: 'Dólares' };
+  let aberta = '', moeda = 'coins', modo = 'trocar', cobra = 'coins', valor = 0, tabela = { dolar: null, faixas: null, gema: null, mercado: null };
   const dataCurta = (t) => new Date(t).toLocaleDateString('pt-BR');
   const dinheiro = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const puro = (n) => String(Math.round(n)); // sem ponto nem virgula, como o jogo aceita
@@ -14,7 +14,7 @@
   }
   function linha(icone, nome, n, texto, semTexto) {
     const b = el('button', { type: 'button', title: `Copiar ${nome}`, ariaLabel: `Copiar ${nome}` }, ac('copiar', 16)); b.onclick = () => copiar(n.toFixed(/Reais|Dólares/.test(nome) ? 2 : 0), b);
-    return el('div', {}, el('dt', {}, ...(icone ? [ic(icone, 20)] : []), nome), ...(n == null ? [el('dd', { className: 'sem', textContent: semTexto })] : [el('dd', { textContent: texto }), el('dd', {}, b)]));
+    return el('div', {}, el('dt', {}, ...(icone ? [typeof icone === 'string' ? ic(icone, 20) : icone] : []), nome), ...(n == null ? [el('dd', { className: 'sem', textContent: semTexto })] : [el('dd', { textContent: texto }), el('dd', {}, b)]));
   }
   const gema = () => tabela.gema ?? (tabela.mercado && { ...tabela.mercado, lida: true });
 
@@ -31,10 +31,15 @@
     const falta = { coins: 'falta o valor da Gema', gemas: moeda === 'coins' ? 'falta o valor da Gema' : 'falta o dólar', diamantes: !g && moeda === 'coins' ? 'falta o valor da Gema' : 'falta o dólar', real: !g && moeda === 'coins' ? 'falta o valor da Gema' : 'falta o dólar', dolar: !g && moeda === 'coins' ? 'falta o valor da Gema' : 'falta o dólar' };
     const escrito = (k, n) => (k === 'real' ? `R$ ${dinheiro(n)}` : k === 'dolar' ? `US$ ${dinheiro(n)}` : k === 'coins' && n >= 1e6 ? resumido(n) : n.toLocaleString('pt-BR', { maximumFractionDigits: n < 100 ? 2 : 0 }));
     $('trocas').replaceChildren(...['coins', 'gemas', 'diamantes', 'real', 'dolar'].filter((k) => k !== moeda).map((k) => linha({ coins: 'coins', gemas: 'gemas', diamantes: 'diamantes' }[k], NOMES[k], r[k], r[k] == null ? '' : escrito(k, r[k]), falta[k])));
-    const recebe = Math.floor(valor * (1 - TAXA)), cobrar = Math.ceil(valor / (1 - TAXA));
-    $('taxas').replaceChildren(linha('coins', 'Se vender por isso, recebe', recebe, recebe.toLocaleString('pt-BR')), linha('coins', 'Para receber isso, anuncie por', cobrar, cobrar.toLocaleString('pt-BR')), linha('coins', 'Taxa', Math.round(valor * TAXA), Math.round(valor * TAXA).toLocaleString('pt-BR')));
+    for (const b of document.querySelectorAll('[data-cobra]')) b.setAttribute('aria-pressed', String(b.dataset.cobra === cobra));
+    // A mesma ordem da janela do jogo: o que sai, o que queima, o que chega.
+    const gemas = cobra !== 'coins', moedaTaxa = gemas ? 'gemas' : 'coins', preco = Math.floor(Math.max(0, valor)), fogo = queima(preco, cobra), fica = preco - fogo, pedir = anunciarPor(preco, cobra), n = (v) => v.toLocaleString('pt-BR'), pct = preco ? (fogo / preco * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : gemas && cobra !== 'itens-gemas' ? '13' : '15';
+    const chama = linha(ac('chama', 20), `Taxa de ${pct}%`, fogo, `−${n(fogo)}`); chama.className = 'queima'; chama.firstChild.append(el('small', { textContent: gemas ? 'sai de circulação' : 'queimada, não vai para ninguém' }));
+    $('taxas').replaceChildren(linha(moedaTaxa, gemas ? 'Você vende por' : 'Você vende ou envia', preco, n(preco)), chama, linha(moedaTaxa, 'Quem recebe fica com', fica, n(fica)));
+    $('pedir').replaceChildren(linha(moedaTaxa, 'Peça este preço', pedir, n(pedir)));
+    $('taxa-nota').textContent = { coins: 'Vale para venda no Mercado da Comunidade e para Coins enviados a outra conta. Pokémon anunciado paga também 100 mil Coins por dia.', 'itens-gemas': 'Item vendido em Gemas paga 15% em qualquer valor.', 'pokemon-gemas': 'Pokémon em Gemas paga por pedaço: 13% até 500, 10% de 500 a 5.000 e 7,5% no que passar. Mais 100 mil Coins por dia de anúncio.' }[cobra];
     $('fontes').replaceChildren(...[g ? (g.lida ? `1 Gema = ${resumido(g.valor)} Coins: preço do meio de ${g.itens} itens lidos na sua Mochila em ${dataCurta(g.em)}.` : `1 Gema = ${resumido(g.valor)} Coins: digitado por você em ${dataCurta(g.em)}.`) : 'O jogo não publica quantos Coins vale 1 Gema. Digite acima, ou abra a Mochila no jogo com os preços do RMT, que o Deck calcula.',
-      tabela.dolar ? `Dólar: ${tabela.dolar.fonte}, ${dataCurta(tabela.dolar.em)}.` : 'Dólar: sem cotação agora. Digite acima.', '100 Gemas = US$ 1, preço de compra no jogo.', tabela.faixas ? `Diamante: preço da loja do jogo, lido em ${dataCurta(tabela.faixas.em)}. Comprando mais, sai mais barato.` : 'Diamante: R$ 0,44 cada, preço da loja em 01/01/2027.'].map((t) => el('li', { textContent: t })));
+      tabela.dolar ? `Dólar: ${tabela.dolar.fonte}, ${dataCurta(tabela.dolar.em)}.` : 'Dólar: sem cotação agora. Digite acima.', '100 Gemas = US$ 1, preço de compra no jogo.', 'Aqui a queima ainda não entrou: para virar Gemas de verdade, os Coins passam por uma venda, que queima uma parte. Veja em Taxa e queima.', tabela.faixas ? `Diamante: preço da loja do jogo, lido em ${dataCurta(tabela.faixas.em)}. Comprando mais, sai mais barato.` : 'Diamante: R$ 0,44 cada, preço da loja em 01/01/2027.'].map((t) => el('li', { textContent: t })));
   }
   function campos() { const g = gema(); if (document.activeElement !== $('c-gema')) $('c-gema').value = g ? resumido(g.valor) : ''; if (document.activeElement !== $('c-dolar')) $('c-dolar').value = tabela.dolar ? tabela.dolar.valor.toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : ''; }
   async function cotar(qual, n) { tabela = (await hub.cotacoes(qual, n)) ?? tabela; campos(); desenhar(); }
@@ -45,6 +50,8 @@
   $('atalhos').onclick = (ev) => { const p = ev.target.dataset.por, c = $('conta'); if (!p) return; c.focus(); c.setRangeText(` ${p} `, c.selectionStart, c.selectionEnd, 'end'); c.value = c.value.replace(/^\s+/, '').replace(/ {2,}/g, ' '); desenhar(); };
   $('modo').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { modo = b.dataset.modo; desenhar(); } };
   $('moeda').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { moeda = b.dataset.moeda; desenhar(); } };
+
+  $('cobra').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { cobra = b.dataset.cobra; desenhar(); } };
 
   // Notas
   let notas = { paginas: [{ texto: '' }], atual: 0 }, espera = null, certeza = null;

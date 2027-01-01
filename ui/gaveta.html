@@ -8,12 +8,13 @@
   <input id="conta" type="text" autocomplete="off" spellcheck="false" placeholder="0">
   <div class="atalhos" id="atalhos"><button type="button" data-por="mil">mil</button><button type="button" data-por="mi">milhão</button><button type="button" data-por="bi">bilhão</button><button type="button" data-por="tri">trilhão</button><button type="button" data-por="+">+</button><button type="button" data-por="-">−</button><button type="button" data-por="*">×</button><button type="button" data-por="/">÷</button></div>
   <div class="visor"><output id="inteiro">0</output><p id="extenso"></p><button type="button" class="forte" id="copiar" data-ac="copiar">Copiar sem pontos</button></div>
-  <div class="opcoes" id="modo" role="group" aria-label="O que calcular"><button type="button" data-modo="trocar" aria-pressed="true">Trocar moeda</button><button type="button" data-modo="taxa" aria-pressed="false">Taxa do RMT</button></div>
+  <div class="opcoes" id="modo" role="group" aria-label="O que calcular"><button type="button" data-modo="trocar" aria-pressed="true">Trocar moeda</button><button type="button" data-modo="taxa" data-ac="chama" aria-pressed="false">Taxa e queima</button></div>
   <div id="trocar"><div class="opcoes" id="moeda" role="group" aria-label="Esse valor está em"><button type="button" data-moeda="coins" data-ic="coins">Coins</button><button type="button" data-moeda="gemas" data-ic="gemas">Gemas</button><button type="button" data-moeda="diamantes" data-ic="diamantes">Diamantes</button></div>
     <dl id="trocas"></dl>
     <div class="cotacao"><label>1 Gema vale em Coins<input id="c-gema" type="text" autocomplete="off" placeholder="ex.: 2 mi"></label><label>Dólar em R$<input id="c-dolar" type="text" autocomplete="off"></label></div>
     <ul id="fontes"></ul></div>
-  <div id="taxa" hidden><dl id="taxas"></dl><p class="nota">O Mercado da Comunidade fica com 15% de cada venda.</p></div>
+  <div id="taxa" hidden><div class="opcoes" id="cobra" role="group" aria-label="O que você vende"><button type="button" data-cobra="coins" data-ic="coins">Coins</button><button type="button" data-cobra="itens-gemas" data-ic="gemas">Item</button><button type="button" data-cobra="pokemon-gemas" data-ic="gemas">Pokémon</button></div>
+    <dl id="taxas"></dl><h2>Para receber esse valor inteiro</h2><dl id="pedir"></dl><p class="nota" id="taxa-nota"></p></div>
 </section>
 <section id="notas" hidden>
   <header><h1 data-ic="notas" data-px="28">Bloco de notas</h1><button type="button" class="fechar" data-ac="fechar" aria-label="Fechar" title="Fechar"></button></header>

@@ -65,4 +65,16 @@ function converter(n, de, t) {
   r[de] = n;
   return r;
 }
-if (typeof module !== 'undefined') module.exports = { calcular, porExtenso, resumido, converter };
+// Taxas do jogo, com o arredondamento dele: a queima sobe para o inteiro de cima. So pokemon em Gemas paga por faixa.
+const FAIXAS_GEMA = [[500, 1300], [5000, 1000], [Infinity, 750]];
+function queima(total, tipo) {
+  const t = Math.floor(total); if (!(t > 0)) return 0;
+  if (tipo !== 'pokemon-gemas') return Math.min(t, Math.ceil(t * 1500 / 10000));
+  let piso = 0, soma = 0;
+  for (const [ate, bp] of FAIXAS_GEMA) { const teto = Math.min(t, ate); if (teto <= piso) break; soma += (teto - piso) * bp; piso = teto; }
+  return Math.min(t, Math.ceil(soma / 10000));
+}
+const sobra = (t, tipo) => Math.floor(Math.max(0, t)) - queima(t, tipo);
+// Menor preco que deixa pelo menos "quero" na mao.
+function anunciarPor(quero, tipo) { const q = Math.ceil(quero); if (!(q > 0)) return 0; let a = q, b = Math.ceil(q / 0.85) + 2; while (a < b) { const m = Math.floor((a + b) / 2); if (sobra(m, tipo) >= q) b = m; else a = m + 1; } return a; }
+if (typeof module !== 'undefined') module.exports = { calcular, porExtenso, resumido, converter, queima, sobra, anunciarPor };

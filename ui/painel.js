@@ -169,9 +169,9 @@ function dicas({ contas, memoria, lives }) {
   }
   for (const [site, l] of Object.entries(lives ?? {})) {
     if (!l.aberta) continue;
-    if (l.resgate?.hora) dica(site, `tem ${inteiro(l.pontos)} pontos: dá para ${l.resgate.horas} ${l.resgate.horas === 1 ? 'hora' : 'horas'} de +15% de XP. Resgate na aba Lives.`);
-    if (l.bau) dica(site, 'está com o baú de +50 pontos aberto. Pegue na aba Lives.');
-    if (l.caiu) dica(site, 'ficou sem live. Escolha outro canal na aba Lives.');
+    if (l.resgate?.hora) dica(site, `tem ${inteiro(l.pontos)} pontos: dá para ${l.resgate.horas} ${l.resgate.horas === 1 ? 'hora' : 'horas'} de +15% de XP. Resgate no botão das lives.`);
+    if (l.bau) dica(site, 'está com o baú de +50 pontos aberto. Pegue no botão das lives.');
+    if (l.caiu) dica(site, 'ficou sem live. Escolha outro canal no botão das lives.');
   }
   if (pesada(memoria)) dica('O computador', 'está com pouca memória livre. Ligue o Modo Economia do Multi nas contas de farm.');
   if (!lista.length) lista.push(el('li', { className: 'bem' }, ic('bola', 22), contas.length ? 'Tudo certo. As contas estão jogando com as automações principais ligadas.' : 'Feche o painel e entre nas suas contas. Elas aparecem aqui sozinhas.'));
@@ -196,14 +196,14 @@ function animar(e) {
 }
 function uma(n, classe) { if (!n) return; n.classList.remove(classe); void n.getBoundingClientRect(); n.classList.add(classe); }
 
-const desenhos = [];
+const desenhos = [], naBarra = []; // naBarra roda tambem com o jogo na tela
 function desenhar(e) {
   const abriu = e.painel && !estado.painel;
   estado = e;
   const contas = ordenar(e.contas), jogando = contas.filter(bem);
   $('painel').hidden = !e.painel;
   document.querySelector('.barra nav').hidden = !e.painel;
-  $('fichas').hidden = e.painel; $('pontos').hidden = !e.painel; // com o jogo aberto a barra mostra so as contas
+  $('fichas').hidden = e.painel; // com o jogo aberto a barra mostra so as contas
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
@@ -215,7 +215,6 @@ function desenhar(e) {
   document.documentElement.classList.toggle('noite', contas.some((c) => c.jogando) && contas.every((c) => !c.jogando || c.noite));
   figuras.correr(document.body.classList.contains('vivo'));
   if (e.escondido) return;
-  trocar($('pontos'), pontosNaBarra(e));
   trocar($('fichas'), e.online === false ? [el('span', { className: 'ficha' }, luz(false), 'Sem conexão, tentando de novo')]
     : e.contas.map((c) => el('span', { className: 'ficha' }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
   const evento = contas.find((c) => c.evento)?.evento, tipo = contas.find((c) => c.tipoDia)?.tipoDia;
@@ -223,6 +222,7 @@ function desenhar(e) {
   const [frase, relogio] = $('evento').children;
   frase.textContent = evento?.texto ?? tipo ?? ''; relogio.textContent = evento?.relogio || evento?.tempo || '';
   $('janela').classList.toggle('cheia-janela', !!e.maximizada);
+  for (const f of naBarra) f(e);
   if (!e.painel) return;
   $('titulo').textContent = !contas.length ? 'Nenhuma conta aberta' : jogando.length === contas.length ? `${contas.length === 1 ? 'Sua conta está' : `Suas ${contas.length} contas estão`} jogando` : `${jogando.length} de ${contas.length} contas jogando`;
   const soma = (campo) => jogando.some((c) => c[campo] != null) ? jogando.reduce((t, c) => t + (c[campo] ?? 0), 0) : null;
@@ -251,7 +251,6 @@ function desenhar(e) {
   animar(e);
 }
 const entrada = () => uma($(`tela-${aba}`), 'entra');
-const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}`, dados: { site }, title: l.canal ? `${site}: ${l.canal}` : 'Abrir a live' }, logoLive(site, 20), el('b', { textContent: l.canal ?? site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos)));
 
 function mudarAba(id) {
   if (id === aba) return;

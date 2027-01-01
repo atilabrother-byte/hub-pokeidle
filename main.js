@@ -15,11 +15,12 @@ const { Cotacoes } = require('./cotacoes');
 const { Anotacoes } = require('./anotacoes');
 const { Festa } = require('./festa');
 const { Desempenho } = require('./desempenho');
+const { Posicao } = require('./posicao');
 const { trocarIcones } = require('./atalho');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
-const { Historico, noite } = require('./historico');
+const { Historico, fimDaSemana, noite } = require('./historico');
 const { Paradas } = require('./paradas');
 const { Cofre } = require('./cofre');
 const { separar } = require('./colar');
@@ -62,8 +63,9 @@ function layout() {
   game.setVisible(!painel && !abrindo);
   // Lives e Mercado so aparecem no espaco que a aba reserva. Escondida, a live fica pequena: a qualidade automatica cai junto.
   const noPalco = (tela, nome) => {
-    const ver = painel && palco?.qual === nome;
-    tela.setBounds(ver ? palco.area : { x: 0, y: BARRA, width: 426, height: 240 });
+    const area = painel && palco.find((p) => p.qual === nome)?.area, ver = !!area;
+    if (nome !== 'Mercado') tela.webContents.setZoomFactor(ver ? Math.min(1, Math.max(0.5, area.width / LIVE_L)) : 1); // meia janela: encolhe a pagina para caber video e chat
+    tela.setBounds(ver ? area : { x: 0, y: BARRA, width: 426, height: 240 });
     tela.setVisible(ver && !falhou.has(tela));
   };
   for (const [site, tela] of lives?.telas ?? []) noPalco(tela, site);
@@ -77,13 +79,14 @@ function layout() {
   if (mercado) {
     noPalco(mercado, 'Mercado');
     clearTimeout(fechaMercado);
-    if (!(painel && palco?.qual === 'Mercado')) fechaMercado = setTimeout(() => { win.contentView.removeChildView(mercado); mercado.webContents.close(); mercado = null; }, MERCADO_MS);
+    if (!(painel && palco.some((p) => p.qual === 'Mercado'))) fechaMercado = setTimeout(() => { win.contentView.removeChildView(mercado); mercado.webContents.close(); mercado = null; }, MERCADO_MS);
   }
 }
 
-let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista, lugares, escada;
+const LIVE_L = 1240;
+let palco = [], lives, mercado, fechaMercado, paginaMercado, posse, arte, lista, lugares, escada;
 const falhou = new Set();
-const gaveta = { tela: null, aberta: '', x: 0 }, TAM_GAVETA = { calculadora: [400, 805], notas: [460, 520], versao: [420, 470] };
+const gaveta = { tela: null, aberta: '', x: 0 }, TAM_GAVETA = { calculadora: [400, 890], notas: [460, 520], versao: [420, 470] };
 const festeiro = { tela: null, fila: [], mostrando: false }, FESTA_L = 600, FESTA_A = 250;
 let precos, cotacoes, anotacoes;
 const festa = new Festa();
@@ -132,9 +135,19 @@ ipcMain.handle('cotacoes', async (event, qual, n) => {
   return { ...cotacoes.dados(), mercado: precos.coinsPorGema() };
 });
 ipcMain.handle('copiar', async (event, texto) => { if (!daGaveta(event) || !/^\d{1,16}([.,]\d{1,2})?$/.test(texto)) return false; await clipboard.writeText(texto); return true; });
-// So para as contas abertas no Deck.
-let desempenho;
-ipcMain.handle('desempenho', (event, nick) => (fromPanel(event) && contas.some((c) => c.nick && c.nick === nick) ? (desempenho ??= new Desempenho(buscarJson)).ver(nick) : null));
+// Tracker publico do jogo, so para as contas abertas no Deck. Nos testes com pagina local so consulta se HUB_TRACKER disser onde.
+const TRACKER = app.isPackaged || !process.env.HUB_JOGO ? undefined : process.env.HUB_TRACKER ?? null;
+let desempenho, posicoes;
+const verLutas = (nick) => (TRACKER === null ? null : (desempenho ??= new Desempenho(buscarJson, TRACKER)).ver(nick));
+const melhorConta = () => [...(tela.pvp ?? [])].sort((a, b) => b.pr - a.pr)[0]?.nick;
+async function lerPosicao() {
+  const nick = melhorConta(), d = nick && await verLutas(nick);
+  if (!d?.rank || posicoes.contas[nick]?.ultimo?.em === d.em) return;
+  posicoes.somar(nick, d.rank, d.em);
+  try { gravar('posicoes.json', JSON.stringify(posicoes.dados())); } catch { /* grava na proxima */ }
+  tellPanel();
+}
+ipcMain.handle('desempenho', (event, nick) => (fromPanel(event) && contas.some((c) => c.nick && c.nick === nick) ? verLutas(nick) : null));
 ipcMain.handle('precos', (event) => (fromPanel(event) ? { itens: precos.publico(), gema: precos.coinsPorGema() } : null));
 
 // Uma comemoracao por vez. Com a janela escondida, a aba Acessos aberta ou as animacoes desligadas, nao aparece.
@@ -161,13 +174,12 @@ const novaTela = (partition) => {
   // Site fora do ar: some da frente, mostra o recado do painel e tenta de novo.
   const c = tela.webContents;
   c.on('did-fail-load', (_e, code, _d, url, principal) => { if (!principal || code === -3) return; falhou.add(tela); layout(); setTimeout(() => { if (!c.isDestroyed() && falhou.has(tela)) c.loadURL(url).then(() => { falhou.delete(tela); layout(); }, () => {}); }, 30_000); });
-  c.on('did-navigate', () => { if (!falhou.delete(tela)) return; layout(); });
+  c.on('did-navigate', () => { falhou.delete(tela); layout(); }); // o zoom e por site: volta a valer a cada pagina
   return tela;
 };
-ipcMain.on('palco', (event, qual, area) => {
-  if (!fromPanel(event)) return;
-  const n = ['x', 'y', 'width', 'height'].map((k) => Math.round(Number(area?.[k])));
-  palco = ['Twitch', 'Kick', 'Mercado'].includes(qual) && n.every((v) => Number.isFinite(v) && v >= 0) ? { qual, area: { x: n[0], y: Math.max(BARRA, n[1]), width: n[2], height: n[3] } } : null;
+ipcMain.on('palco', (event, lista) => {
+  if (!fromPanel(event) || !Array.isArray(lista)) return;
+  palco = lista.slice(0, 2).map((p) => ({ qual: p?.qual, n: ['x', 'y', 'width', 'height'].map((k) => Math.round(Number(p?.area?.[k]))) })).filter((p) => ['Twitch', 'Kick', 'Mercado'].includes(p.qual) && p.n.every((v) => Number.isFinite(v) && v >= 0)).map(({ qual, n }) => ({ qual, area: { x: n[0], y: Math.max(BARRA, n[1]), width: n[2], height: n[3] } }));
   layout();
 });
 
@@ -207,6 +219,8 @@ ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.m
 ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : id === 'folha' ? arte.pixels(arte.publico()?.folha.url) : arte.boneco(Number(id))) : null));
 ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
 let classes;
+let chance;
+ipcMain.handle('chance', (event) => (fromPanel(event) ? (chance ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'chance-time.json'), 'utf8'))) : null));
 ipcMain.handle('tier', (event) => { if (!fromPanel(event) || !lista) return null; classes ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'classes.json'), 'utf8')).classes; return { ...lista, classes }; });
 const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try { gravar('posse.json', JSON.stringify(posse.dados())); } catch { posse.mudou = true; } };
 
@@ -355,7 +369,12 @@ function tellPanel() {
   contarGaveta();
   contarPainel();
 }
-const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, versaoNova, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, maximizada: win.isMaximized(), gaveta: gaveta.aberta, notas: anotacoes?.escritas ?? 0, lives: lives?.publico(contas) ?? null,
+const SEMANA_MS = 7 * 864e5;
+function verPosicao() {
+  const nick = posicoes && melhorConta(), agora = Date.now(), virada = fimDaSemana(agora) - SEMANA_MS, p = nick && posicoes.publico(nick, agora, virada);
+  return p ? { ...p, viradas: Array.from({ length: 9 }, (_, i) => virada - i * SEMANA_MS) } : null;
+}
+const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, versaoNova, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, maximizada: win.isMaximized(), gaveta: gaveta.aberta, notas: anotacoes?.escritas ?? 0, posicao: verPosicao(), lives: lives?.publico(contas) ?? null,
   // O que e grande so vai com o painel aberto.
   ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), seguidas: diario.seguidas, posse: posse.lista(), escada: escada.publico(Date.now()), novidades: novas && { ...novas, tier: lista?.atualizado } } : {}) });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
@@ -477,6 +496,9 @@ function abrirGuardados() {
   buscarJson('https://pokeidle.io/assets/world/map-markers.json').then((j) => { lugares.site = lerMarcadores(j); }).catch(() => {});
   arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) }, buscarImagem);
   escada = new Escada(lerJson('escada.json'));
+  posicoes = new Posicao(lerJson('posicoes.json'));
+  setInterval(() => lerPosicao().catch(() => {}), 60_000); // a consulta de verdade sai a cada 10 minutos
+  setTimeout(() => lerPosicao().catch(() => {}), 20_000);
   precos = new Precos(lerJson('precos.json'));
   cotacoes = new Cotacoes(lerJson('cotacoes.json'), buscarJson);
   anotacoes = new Anotacoes(lerJson('notas.json'), diario.notas);

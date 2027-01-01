@@ -6,7 +6,7 @@ test('desempenho: resume o Tracker', () => {
   assert.equal(Math.round(r.vence), 55); assert.deepEqual(r.perde[0], { nome: 'Floatzel', lutas: 20, vence: 35 }); assert.equal(r.meus.length, 1); assert.equal(r.meus[0].cai, 25);
   assert.equal(resumir({}), null);
 });
-test('desempenho: uma consulta a cada 20 minutos, e falha mantem o que tinha', async () => {
+test('desempenho: uma consulta a cada 10 minutos, e falha mantem o que tinha', async () => {
   let n = 0, falha = false; const d = new Desempenho(async () => { n++; if (falha) throw new Error(); return j; });
   await d.ver('a', 1e9); await d.ver('a', 1e9 + 6e4); assert.equal(n, 1);
   falha = true; assert.equal((await d.ver('a', 1e9 + 3e6)).lutas, 40); await d.ver('a', 1e9 + 3e6 + 1); assert.equal(n, 2);
