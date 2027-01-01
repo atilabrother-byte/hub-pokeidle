@@ -1,7 +1,7 @@
 {
   "name": "hub-pokeidle",
   "productName": "Deck Pokeidle",
-  "version": "4.7.5",
+  "version": "4.7.6",
   "description": "Deck nao oficial para as suas contas do pokeidle.io",
   "author": "Deck Pokeidle",
   "main": "main.js",
