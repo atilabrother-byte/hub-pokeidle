@@ -27,6 +27,7 @@
       <section class="cartao" id="pvp"><h2 data-ic="pvp" data-px="24">PvP ranqueado</h2><div id="ligas"></div></section>
       <section class="cartao" id="agenda"><h2 data-ic="agenda" data-px="24">Agenda</h2><ul class="lista" id="horarios"></ul></section>
       <section class="cartao larga" id="dia"><h2 data-ic="dia" data-px="24">Lista do dia</h2><div id="do-dia"></div></section>
+      <section class="cartao larga" id="novidades" hidden><h2 data-ic="/img/novidade-redes.png" data-px="24">Novidades do jogo</h2><div id="lista-novidades"></div></section>
       <section class="cartao" id="bloco"><h2 data-ic="notas" data-px="24"><label for="notas">Bloco de notas</label></h2><textarea id="notas" rows="6" spellcheck="false" placeholder="Plano da semana, metas, o que comprar"></textarea></section>
     </div>
     <details class="cartao" id="ajustes"><summary data-ic="config" data-px="24">Ajustes</summary><div class="ajustes">
@@ -49,7 +50,8 @@
       <div class="titulo"><h1 data-ic="tier" data-px="32">Tier list</h1><p id="tier-data"></p>
         <div class="pilula" id="f-uso" role="group" aria-label="Para quê"><button data-ic="hunt" data-uso="hunt">Hunt</button><button data-ic="pvp" data-uso="pvp">PvP</button></div></div>
       <div id="f-regiao" role="group" aria-label="Região"></div>
-      <div id="mapa-caixa" hidden><div class="mapa-mundi" id="mapa-mundi"><div id="mapa-tela"></div></div>
+      <button type="button" id="ver-mapa" class="forte" data-ic="mapa" data-px="22" aria-expanded="false" aria-controls="mapa-caixa">Ver mapa</button>
+      <div id="mapa-caixa" hidden><div class="opcoes" id="mapa-trocar" role="group" aria-label="Qual mapa mostrar" hidden></div><div class="mapa-mundi" id="mapa-mundi"><div id="mapa-tela"></div></div>
         <div id="mapa-zoom"><button type="button" data-zoom="1" aria-label="Aproximar">+</button><button type="button" data-zoom="-1" aria-label="Afastar">−</button><button type="button" data-ic="mapa" data-zoom="0">Ver tudo</button></div>
         <p id="mapa-nota"></p></div>
       <div class="fila">

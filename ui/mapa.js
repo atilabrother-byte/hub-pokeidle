@@ -35,15 +35,21 @@ const mapaRegiao = (() => {
   }
 
   // itens: os pokemon que passaram nos filtros. Varios podem sair da mesma hunt; fica o mais forte.
-  function mostrar(r, itens) {
-    const mudou = r !== regiao;
+  // Regioes marcadas que dividem a mesma imagem (Kanto e Johto) aparecem juntas; as outras viram botoes.
+  let juntasAntes = '';
+  function mostrar(r, itens, marcadas = [r]) {
+    const juntas = r ? marcadas.filter((x) => MAPAS[x][0] === MAPAS[r][0]) : [], mudou = juntas.join() !== juntasAntes, arquivos = new Map();
+    juntasAntes = juntas.join();
     regiao = r; caixa.hidden = !r;
+    for (const x of marcadas) if (x) arquivos.set(MAPAS[x][0], [...(arquivos.get(MAPAS[x][0]) ?? []), x]);
+    $('mapa-trocar').hidden = arquivos.size < 2;
+    $('mapa-trocar').replaceChildren(...[...arquivos.values()].map((g) => el('button', { type: 'button', dados: { verMapa: g[0] }, ariaPressed: String(g.includes(r)) }, ic('mapa', 20), juntar(g))));
     if (!r) return;
-    const onde = lugares[r] ?? {}, feitos = new Map();
+    const feitos = new Map();
     let fora = 0;
     for (const x of itens) {
-      if (x.p.regiao !== r) continue;
-      const hunt = x.p.capturar ?? x.p.nome, k = figuras.chave(hunt), ponto = onde[k];
+      if (!juntas.includes(x.p.regiao)) continue;
+      const hunt = x.p.capturar ?? x.p.nome, k = figuras.chave(hunt), ponto = lugares[x.p.regiao]?.[k];
       if (!ponto) fora++; else if (!feitos.has(k)) feitos.set(k, { ...x, hunt, x: ponto[0], y: ponto[1], nivel: x.p.nivelHunt && !x.p.nivelHuntAproximado ? x.p.nivelHunt : ponto[2] });
     }
     marcas = [...feitos.values()];
@@ -54,7 +60,7 @@ const mapaRegiao = (() => {
       b.style.left = `${m.x * 100}%`; b.style.top = `${m.y * 100}%`; b.style.setProperty('--d', `${Math.min(i * 6, 420)}ms`);
       return b;
     }));
-    $('mapa-nota').textContent = fora ? (marcas.length ? `${inteiro(fora)} ainda sem lugar no mapa. ` : 'O Deck ainda não sabe onde fica cada um aqui. ') + `Abra o Mapa dentro do jogo em ${r} uma vez e eles aparecem.` : marcas.length ? '' : 'Nenhum pokémon desta região com esses filtros.';
+    $('mapa-nota').textContent = fora ? (marcas.length ? `${inteiro(fora)} ainda sem lugar no mapa. ` : 'O Deck ainda não sabe onde fica cada um aqui. ') + `Abra o Mapa dentro do jogo em ${juntar(juntas)} uma vez e eles aparecem.` : marcas.length ? '' : 'Nenhum pokémon desta região com esses filtros.';
     if (mudou) { z = 1; enquadrar(); tela.classList.remove('brota'); void tela.offsetWidth; tela.classList.add('brota'); }
   }
 

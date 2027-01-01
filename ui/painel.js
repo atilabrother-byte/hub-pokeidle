@@ -103,6 +103,13 @@ function ligas(lista) {
 
 const dataHora = (t) => { const d = new Date(t), hoje = d.toDateString() === new Date().toDateString(); return `${hoje ? 'hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 const ICONE_HORA = [[/raid/i, 'boss'], [/showdown/i, 'torneio'], [/amador|campeonato|mundial|torneio/i, 'trofeu'], [/tipo|sazonal/i, 'evento'], [/ranque|semana|pvp/i, 'pvp'], [/catch|captur/i, 'bola'], [/passe/i, 'passe']];
+const diaDe = (t) => String(t ?? '').split('-').reverse().join('/');
+// Novidades do jogo: o arquivo dados/novidades.json do repositorio. O selo diz quando a mudanca mexe com a tier list.
+function novidades(n) {
+  const itens = n?.itens ?? [];
+  return [...itens.map((x) => el('article', { className: 'novidade' }, el('h3', {}, ic(x.tier ? 'tier' : 'evento', 22), x.titulo), el('p', {}, x.texto), el('p', { className: 'suave' }, diaDe(x.data), ...(x.tier ? [el('b', { className: 'selo-tier', textContent: 'muda a tier list' })] : [])))),
+    el('p', { className: 'suave com-ic' }, ic('tier', 18), `Jogo conferido em ${diaDe(n?.conferido)}. Tier list de ${diaDe(n?.tier)}.`)];
+}
 const horario = (x) => el('li', {}, el('span', {}, ic(ICONE_HORA.find(([r]) => r.test(x.nome))?.[1] ?? 'agenda'), x.nome), el('span', { className: x.quando - Date.now() < 36e5 ? 'alerta' : '', textContent: x.quando - Date.now() < 864e5 ? `em ${tempo(x.quando - Date.now())}` : dataHora(x.quando) }));
 
 // O jogo mostra se o Passe esta por resgatar e se o voto abriu. O resto ele marca.
@@ -201,6 +208,8 @@ function desenhar(e) {
   trocar($('ligas'), ligas(e.pvp));
   trocar($('horarios'), (e.agenda ?? []).slice(0, 6).map(horario));
   trocar($('do-dia'), tarefas(contas, e.marcas));
+  $('novidades').hidden = !e.novidades;
+  if (e.novidades) trocar($('lista-novidades'), novidades(e.novidades));
   trocar($('dicas'), dicas(e));
   if (notasEm === null && e.notas != null) { $('notas').value = e.notas; notasEm = 0; }
   $('discord-forma').hidden = e.discord;
@@ -246,7 +255,7 @@ const salvarNotas = () => { if (notasEm) { clearTimeout(notasEm); notasEm = 0; h
 $('notas').oninput = () => { clearTimeout(notasEm); notasEm = setTimeout(salvarNotas, 800); };
 $('notas').onblur = salvarNotas;
 $('abrir').onclick = () => { salvarNotas(); hub.painel(!estado.painel); };
-addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel) { salvarNotas(); hub.painel(false); } });
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel && !document.querySelector('dialog[open]')) { salvarNotas(); hub.painel(false); } });
 $('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
 $('animar').onchange = (ev) => hub.animar(ev.target.checked);
 $('janelinha').onchange = (ev) => hub.janelinha(ev.target.checked);

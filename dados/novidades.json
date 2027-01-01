@@ -1,0 +1,7 @@
+{
+  "conferido": "2027-01-01",
+  "itens": [
+    { "data": "2026-12", "titulo": "Venda de pokémon ao NPC mudou", "texto": "O preço agora segue o nível em que a espécie é capturada. Subir de nível ou evoluir antes de vender não aumenta mais o valor.", "tier": false },
+    { "data": "2026-12-28", "titulo": "Melhor hunt e cinco formações de PvP", "texto": "O jogo ganhou a automação Melhor hunt e espaço para cinco formações no PvP.", "tier": false }
+  ]
+}

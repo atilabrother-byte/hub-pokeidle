@@ -184,3 +184,6 @@ body.mini{background:var(--vao);border:3px solid var(--mad)}.mini::before{displa
 .fechar-tela{position:fixed;right:12px;top:calc(var(--barra) + 12px);width:32px;height:32px;border-radius:6px;font:700 20px/1 var(--titulo);color:#fff;background:var(--bt-rx);box-shadow:var(--bt-borda)}
 .cartao-tela.conta{max-width:112px;overflow:hidden}
 dt .ic{object-fit:contain;image-rendering:pixelated}
+#ver-mapa{justify-self:start;align-self:start}#mapa-trocar:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#mapa-zoom{top:auto!important;bottom:12px}
+.area.de-farm{--f:#1f5a2c;background:linear-gradient(180deg,#d8ffb0 0 5px,#2f7d3b 5px 11px,#47a550 11px calc(100% - 9px),#8fdc6a calc(100% - 9px))}.selo-farm{--f:#6b4a06;position:absolute;left:8px;top:13px;display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;background:var(--vao);color:var(--ouro);font-size:11px;text-shadow:none;box-shadow:inset 0 0 0 1px var(--mad-linha)}
+#lista-novidades{display:grid;gap:10px}.novidade{display:grid;gap:5px;padding:10px 12px;border-radius:6px;background:var(--vao);box-shadow:inset 0 0 0 2px var(--mad-linha)}.novidade h3{text-transform:none;letter-spacing:0;font-size:15px;color:#fff}.novidade .suave{display:flex;gap:10px;align-items:center;font-size:13px}.selo-tier{padding:2px 7px;border-radius:4px;background:var(--rx-esc);color:#fff}

@@ -39,6 +39,7 @@ const ABERTURA_MS = 1_100; // a Pokebola abre antes de o jogo aparecer
 const BONUS_MS = 10 * 60_000; // avisa antes de um bonus acabar
 
 const LISTA = 'https://raw.githubusercontent.com/atilabrother-byte/hub-pokeidle/main/dados/tierlist.json', LISTA_MS = 6 * 36e5;
+const NOVIDADES = LISTA.replace('tierlist', 'novidades'), NOVIDADES_MS = 36e5;
 const MERCADO = 'https://pokeidlelab.com.br', MERCADO_MS = 10 * 60_000; // fecha o site depois disso sem ser visto
 const LIVES_MS = 15_000;
 
@@ -132,6 +133,18 @@ const buscarJson = async (url) => { const r = await net.fetch(url); if (!r.ok) t
 async function buscarLista() {
   lista ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'tierlist.json'), 'utf8'));
   try { const nova = await buscarJson(LISTA); if (Array.isArray(nova.pokemon) && nova.pokemon.length && nova.atualizado >= lista.atualizado) lista = nova; } catch { /* sem internet: fica a que tem */ }
+}
+
+// Novidades do jogo: texto curto, conferido antes de ir para a tela.
+let novas = null;
+function lerNovidades(j) {
+  const dia = (d) => (/^\d{4}-\d{2}(-\d{2})?$/.test(d) ? d : ''), texto = (t, n) => String(t ?? '').slice(0, n);
+  if (!Array.isArray(j?.itens) || !dia(j.conferido)) return null;
+  return { conferido: j.conferido, itens: j.itens.slice(0, 8).filter((x) => x?.titulo).map((x) => ({ data: dia(x.data), titulo: texto(x.titulo, 90), texto: texto(x.texto, 320), tier: x.tier === true })) };
+}
+async function buscarNovidades() {
+  novas ??= lerNovidades(JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'novidades.json'), 'utf8')));
+  try { const n = lerNovidades(await buscarJson(NOVIDADES)); if (n && n.conferido >= (novas?.conferido ?? '')) { novas = n; tellPanel(); } } catch { /* sem internet: fica a que tem */ }
 }
 
 function reloadSoon() {
@@ -255,7 +268,7 @@ function tellPanel() {
 }
 const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, telas: ajustes?.telas ?? null, faixa, maximizada: win.isMaximized(), lives: lives?.publico(contas) ?? null,
   // O que e grande so vai com o painel aberto.
-  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas, posse: posse.lista() } : {}) });
+  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas, posse: posse.lista(), novidades: novas && { ...novas, tier: lista?.atualizado } } : {}) });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
@@ -402,6 +415,8 @@ function abrirGuardados() {
   arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) });
   buscarLista();
   setInterval(buscarLista, LISTA_MS);
+  buscarNovidades();
+  setInterval(() => { buscarNovidades(); }, NOVIDADES_MS);
   discord = new Discord({
     ler: () => (fs.existsSync(arquivo('discord.cofre')) ? safeStorage.decryptString(fs.readFileSync(arquivo('discord.cofre'))) : ''),
     gravar: (link) => gravar('discord.cofre', safeStorage.encryptString(link)),
