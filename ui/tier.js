@@ -2,52 +2,62 @@
 {
   const CORES = { Normal: '#a8a77a', Fogo: '#ee8130', 'Água': '#6390f0', Elétrico: '#f7d02c', Planta: '#7ac74c', Gelo: '#96d9d6', Lutador: '#e0574f', Veneno: '#c06bbd', Terra: '#e2bf65', Voador: '#a98ff3', Psíquico: '#f95587', Inseto: '#a6b91a', Pedra: '#c9b04e', Fantasma: '#9a7fc4', Dragão: '#8f6bff', Sombrio: '#a08672', Aço: '#b7b7ce', Fada: '#e69ac4' };
   const TIERS = ['S+', 'S', 'A', 'B', 'C', 'D'], classe = (t) => `t${t === 'S+' ? 'SP' : t}`, PAGINA = 48;
-  const f = { uso: 'pvp', forma: 'melhor', meus: 'todos', calculo: false, regioes: [], noMapa: '', mapa: false, tipo: '', classe: '', recorte: '', busca: '' }, abertos = {};
+  // Cada grupo aceita varias marcas. Dentro do grupo elas somam; entre grupos, combinam. Grupo sem marca mostra tudo.
+  const GRUPOS = ['uso', 'forma', 'meus', 'prova', 'classe', 'tipo', 'recorte'], INICIO = { uso: ['pvp'], prova: ['lutas'] };
+  const f = { regioes: [], noMapa: '', mapa: false, busca: '' }, abertos = {};
+  const zerar = (g) => { f[g] = [...(INICIO[g] ?? [])]; }, noInicio = (g) => f[g].join() === (INICIO[g] ?? []).join(), passa = (g, v) => !f[g].length || f[g].includes(v);
+  GRUPOS.forEach(zerar);
+  const soHunt = () => f.uso.join() === 'hunt', osDois = () => f.uso.length > 1, piorTier = (a, b) => (TIERS.indexOf(a) > TIERS.indexOf(b) ? a : b), melhorTier = (a, b) => (piorTier(a, b) === a ? b : a);
   let lista = null, temHunt = false;
-  const NUMERO = () => (f.uso === 'hunt' ? 'a nota de Hunt, de 0 a 100' : 'a força estimada no PvP');
   const data = (t) => t?.split('-').reverse().join('/') ?? '';
   const virgula = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   // Com regioes normais marcadas, vale a forca na mais avancada delas. Com a Outland no meio, vale a geral.
   const soOutland = () => f.regioes.length === 1 && f.regioes[0] === 'Outland';
-  const faixaDe = () => (soOutland() ? (f.uso === 'hunt' ? 'Outland' : null) : f.regioes.includes('Outland') ? null : lista.regioes.findLast((r) => f.regioes.includes(r.nome))?.nome ?? null);
+  const faixaDe = (uso) => (soOutland() ? (uso === 'hunt' ? 'Outland' : null) : f.regioes.includes('Outland') ? null : lista.regioes.findLast((r) => f.regioes.includes(r.nome))?.nome ?? null);
 
   // A pontuacao de uma forma no uso e na regiao escolhidos. Sem dado, a forma fica de fora.
-  function ponto(forma) {
-    const p = f.uso === 'hunt' ? forma.hunt : forma.pvp ?? forma;
+  function ponto(forma, uso = soHunt() ? 'hunt' : 'pvp') {
+    const p = uso === 'hunt' ? forma.hunt : forma.pvp ?? forma;
     if (!p) return null;
-    const faixa = faixaDe();
+    const faixa = faixaDe(uso);
     const forca = faixa ? p.forcaPorFaixa?.[faixa] : p.forca, tier = faixa ? p.tierPorFaixa?.[faixa] : p.tier;
     const meta = p.sMais && (!faixa || !p.sMaisPorFaixa || p.sMaisPorFaixa.includes(faixa));
     return forca == null ? null : { forca, tier: meta ? 'S+' : tier };
   }
 
   // Recorte: so o que foi visto nos times de uma faixa do ranking. Vale so no PvP.
-  const recorte = () => (f.uso === 'pvp' && lista.recortes?.find((r) => r.id === f.recorte)) || null;
+  const recortes = () => (soHunt() ? [] : (lista.recortes ?? []).filter((r) => f.recorte.includes(r.id)));
+  // Com varias faixas marcadas, entra quem apareceu em qualquer uma, com o melhor tier que teve nelas.
+  function noRecorte(forma, recs) {
+    const vistos = recs.map((r) => ({ r, x: r.pokemon[forma.nome] })).filter((v) => v.x?.tier);
+    return vistos.length ? { vistos, tier: vistos.map((v) => v.x.tier).reduce(melhorTier), forca: Math.max(...vistos.map((v) => v.x.uso ?? 0)) } : null;
+  }
+  // Varias faixas tem o mesmo emblema no jogo (da posicao 500 em diante e tudo Diamante), entao o numero da faixa vai junto.
+  const numFaixa = (r) => { const n = Number(r.nome.match(/^Top .*?([\d.]+)$/)?.[1].replace(/\./g, '')); return n ? (n >= 1000 ? `${n / 1000} mil` : String(n)) : ''; };
+  const emblemaFaixa = (r, px) => el('span', { className: 'emb' }, emblema(r.liga, px), ...(numFaixa(r) ? [el('b', { textContent: numFaixa(r) })] : []));
   const pct = (v) => (v == null ? 'sem dado' : `${virgula(v)}%`);
   const classeForma = (x) => classeDe(x.nome, x.base, lista.classes), classeInfo = (x) => CLASSES.find(([n]) => n === classeForma(x));
   const seloClasse = (x) => { const c = classeInfo(x); return c ? [el('span', { className: 'selo-classe', title: `${c[1]}: ${c[3]} no PvP` }, el('i', { textContent: c[2] }), c[1])] : []; };
   function escolher() {
-    const rec = recorte(), saida = [], busca = figuras.chave(f.busca);
+    const recs = recortes(), saida = [], busca = figuras.chave(f.busca);
     for (const p of lista.pokemon) {
       // So Outland na Hunt: qualquer pokemon pode farmar la, entao todos entram.
-      if (f.regioes.length && !f.regioes.includes(p.regiao) && !(soOutland() && f.uso === 'hunt')) continue;
-      if (!rec && !f.calculo && !p.provado && f.uso === 'pvp') continue;
+      if (f.regioes.length && !f.regioes.includes(p.regiao) && !(soOutland() && soHunt())) continue;
+      if (!recs.length && !soHunt() && !passa('prova', p.provado ? 'lutas' : 'calculo')) continue;
       const donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
-      if ((f.meus === 'tenho' && !donos.length) || (f.meus === 'falta' && donos.length)) continue;
+      if (!passa('meus', donos.length ? 'tenho' : 'falta')) continue;
       if (busca && !figuras.chave(p.nome).includes(busca)) continue;
-      let melhor = null;
       for (const forma of p.formas) {
-        if ((f.forma === 'base' && forma.mega) || (f.forma === 'mega' && !forma.mega)) continue;
-        if (f.tipo && !(forma.tipos ?? p.tipos).includes(f.tipo)) continue;
-        if (f.classe && classeForma(forma) !== Number(f.classe)) continue;
-        if (rec) { const r = rec.pokemon[forma.nome]; if (r?.tier) saida.push({ tier: r.tier, forca: r.uso ?? 0, r, p, forma, donos }); continue; }
-        const v = ponto(forma);
-        if (v && (!melhor || v.forca > melhor.forca)) melhor = { ...v, p, forma, donos };
+        if (!passa('forma', forma.mega ? 'mega' : 'base')) continue;
+        if (f.tipo.length && !(forma.tipos ?? p.tipos).some((t) => f.tipo.includes(t))) continue;
+        if (!passa('classe', String(classeForma(forma)))) continue;
+        const pvp = soHunt() ? null : recs.length ? noRecorte(forma, recs) : ponto(forma, 'pvp'), hunt = f.uso.includes('hunt') ? ponto(forma, 'hunt') : null;
+        // PvP e Hunt juntos: vale o pior dos dois tiers, para so ficar em cima quem serve para os dois.
+        if (osDois() ? pvp && hunt : pvp ?? hunt) saida.push({ tier: osDois() ? piorTier(pvp.tier, hunt.tier) : (pvp ?? hunt).tier, forca: osDois() ? (pvp.forca + hunt.forca) / 2 : (pvp ?? hunt).forca, pvp, hunt, p, forma, donos });
       }
-      if (melhor) saida.push(melhor);
     }
-    return saida.sort((a, b) => b.forca - a.forca);
+    return saida.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || b.forca - a.forca);
   }
 
   // O mapa so abre pelo botao. Sem regiao marcada, da para trocar entre todos os mapas.
@@ -58,9 +68,18 @@
   }
 
   const bolinhas = (donos) => el('span', { className: 'donos' }, ...donos.map((d) => el('i', { className: cor(d.nick), title: `${d.nick}${d.nivel ? `: nível ${inteiro(d.nivel)}` : ''}` })));
-  function peca({ p, forma, forca, donos, r }, i) {
-    const t = forma.tipos ?? p.tipos;
-    const b = el('button', { type: 'button', className: `peca${donos.length ? ' tenho' : ''}`, dados: { chave: forma.nome }, title: `${forma.nome}: ${t.join(' e ')}${r?.pouco ? '. Poucas lutas nesta faixa' : ''}` }, figuras.icone(forma.nome, 64), el('b', { textContent: forma.nome }), el('span', { className: 'tipinhos' }, ...t.map((x) => icTipo(x, 16))), el('span', { className: 'forca', textContent: r ? pct(r.uso) : virgula(forca) }), ...(r ? [el('small', { className: 'vence', textContent: r.vitorias == null ? 'vitórias: sem dado' : `vence ${pct(r.vitorias)}${r.pouco ? ' *' : ''}` })] : []), bolinhas(donos));
+  function numeros({ pvp, hunt }) {
+    const v = pvp?.vistos, par = (icone, texto) => el('span', { className: 'par' }, icone, texto), saida = [];
+    if (v?.length === 1 && recortes().length === 1 && !hunt) return [el('span', { className: 'forca', textContent: pct(v[0].x.uso) }), el('small', { className: 'vence', textContent: v[0].x.vitorias == null ? 'vitórias: sem dado' : `vence ${pct(v[0].x.vitorias)}${v[0].x.pouco ? ' *' : ''}` })];
+    if (v) saida.push(...v.map(({ r, x }) => { const n = par(numFaixa(r) ? el('b', { className: 'num', textContent: numFaixa(r) }) : emblema(r.liga, 22), pct(x.uso) + (x.pouco ? ' *' : '')); n.title = `${r.nome}: em ${pct(x.uso)} dos times, tier ${x.tier}`; return n; }));
+    else if (pvp && !hunt) return [el('span', { className: 'forca', textContent: virgula(pvp.forca) })];
+    else if (pvp) saida.push(par(ic('pvp', 18), virgula(pvp.forca)));
+    if (hunt) { if (!saida.length) return [el('span', { className: 'forca', textContent: virgula(hunt.forca) })]; saida.push(par(ic('hunt', 18), virgula(hunt.forca))); }
+    return [el('span', { className: 'pares' }, ...saida)];
+  }
+  function peca(item, i) {
+    const { p, forma, donos } = item, t = forma.tipos ?? p.tipos;
+    const b = el('button', { type: 'button', className: `peca${donos.length ? ' tenho' : ''}`, dados: { chave: forma.nome }, title: `${forma.nome}: ${t.join(' e ')}` }, figuras.icone(forma.nome, 64), el('b', { textContent: forma.nome }), el('span', { className: 'tipinhos' }, ...t.map((x) => icTipo(x, 16))), ...numeros(item), bolinhas(donos));
     b.style.setProperty('--c1', CORES[t[0]]); b.style.setProperty('--c2', CORES[t[1] ?? t[0]]); b.style.setProperty('--i', Math.min(i, 24));
     return b;
   }
@@ -82,23 +101,25 @@
   function desenharLista(animado = true) {
     if (!lista) return;
     const antes = new Map([...$('tiers').querySelectorAll('.peca')].map((b) => [b.dataset.chave, b.getBoundingClientRect()]));
-    const rec = recorte(), todos = escolher();
-    $('f-recorte').hidden = f.uso !== 'pvp' || !lista.recortes?.length;
-    for (const b of $('f-recorte').children) b.setAttribute('aria-pressed', String(b.dataset.recorte === (rec?.id ?? '')));
-    for (const g of ['uso', 'forma', 'meus', 'tipo', 'classe']) for (const b of document.querySelectorAll(`#filtros [data-${g}]`)) b.setAttribute('aria-pressed', String(b.dataset[g] === f[g]));
-    for (const b of document.querySelectorAll('#f-regiao [data-regiao]')) b.setAttribute('aria-pressed', String(b.dataset.regiao ? f.regioes.includes(b.dataset.regiao) : !f.regioes.length));
-    const onde = soOutland() && f.uso === 'hunt' ? 'para farmar na Outland' : soOutland() ? 'da Outland' : f.regioes.length ? `de ${juntar(f.regioes)}` : 'de todas as regiões';
-    $('tier-resumo').textContent = todos.length ? `${inteiro(todos.length)} pokémon ${onde}${f.tipo ? `, do tipo ${f.tipo}` : ''}${f.classe ? `, da classe ${CLASSES[f.classe - 1][1]}` : ''}${rec ? `, na faixa ${rec.nome}` : ''}. ${rec ? 'O número grande é em quantos times, de cada 100, ele aparece' : `O número é ${NUMERO()}`}.` : 'Nenhum pokémon com esses filtros.';
-    const aviso = rec && el('section', { className: 'cartao', id: 'recorte-sobre' }, emblema(rec.liga, 56), el('div', {}, el('h2', { textContent: `Meta: ${rec.nome}` }), el('p', { textContent: [rec.criterio, `Visto em ${inteiro(rec.times)} times${rec.lutas ? ` e ${inteiro(rec.lutas)} lutas` : ''}, em ${data(rec.atualizado ?? lista.atualizado)}.`].filter(Boolean).join(' ') }), ...(rec.amostraPequena || todos.some((x) => x.r?.pouco) ? [el('p', { className: 'com-ic alerta' }, ac('alerta', 18), rec.amostraPequena ? 'Amostra pequena: poucos times nesta faixa. Use como pista, não como certeza.' : 'O * marca pokémon com poucas lutas nesta faixa.')] : [])));
-    $('tiers').replaceChildren(...(aviso ? [aviso] : []), ...TIERS.map((t) => {
+    const recs = recortes(), todos = escolher();
+    $('b-recorte').hidden = soHunt() || !lista.recortes?.length;
+    $('b-prova').hidden = soHunt() || !!recs.length;
+    for (const b of document.querySelectorAll('[data-limpar]')) b.hidden = b.dataset.limpar === 'regiao' ? !f.regioes.length : noInicio(b.dataset.limpar);
+    $('limpar-tudo').hidden = !f.busca && !f.regioes.length && GRUPOS.every(noInicio);
+    for (const g of GRUPOS) for (const b of document.querySelectorAll(`#filtros [data-${g}]`)) b.setAttribute('aria-pressed', String(f[g].includes(b.dataset[g])));
+    for (const b of document.querySelectorAll('#f-regiao [data-regiao]')) b.setAttribute('aria-pressed', String(f.regioes.includes(b.dataset.regiao)));
+    const ou = (a) => (a.length < 2 ? a[0] : `${a.slice(0, -1).join(', ')} ou ${a.at(-1)}`), mostra = osDois() ? 'Com PvP e Hunt marcados, vale o tier mais baixo dos dois: em cima fica quem é bom nos dois' : recs.length ? 'O número é em quantos times, de cada 100, ele aparece' : soHunt() ? 'O número é a nota de Hunt, de 0 a 100' : 'O número é a força estimada no PvP';
+    const onde = soOutland() && soHunt() ? 'para farmar na Outland' : soOutland() ? 'da Outland' : f.regioes.length ? `de ${juntar(f.regioes)}` : 'de todas as regiões';
+    $('tier-resumo').textContent = todos.length ? `${inteiro(todos.length)} pokémon ${onde}${f.tipo.length ? `, do tipo ${ou(f.tipo)}` : ''}${f.classe.length ? `, da classe ${ou(f.classe.map((c) => CLASSES[c - 1][1]))}` : ''}${recs.length ? `, na faixa ${ou(recs.map((r) => r.nome))}` : ''}. ${mostra}.` : 'Nenhum pokémon com esses filtros.';
+    const sobre = (rec) => el('section', { className: 'cartao', className: 'cartao recorte-sobre' }, emblemaFaixa(rec, 60), el('div', {}, el('h2', { textContent: `Meta: ${rec.nome}` }), el('p', { textContent: [rec.criterio, rec.times >= 1e6 ? `São cerca de ${virgula(rec.times / 1e6)} milhões de times.` : '', `Dados de ${data(rec.atualizado ?? lista.atualizado)}.`].filter(Boolean).join(' ') }), el('p', {}, el('b', { textContent: [rec.megas != null && `${inteiro(rec.megas)}% dos pokémon usados são mega`, rec.shiny != null && `${inteiro(rec.shiny)}% são shiny`, rec.vitoriaMedia != null && `média de vitórias ${pct(rec.vitoriaMedia)}`].filter(Boolean).join(' · ') })), ...(rec.amostraPequena || todos.some((x) => x.pvp?.vistos?.some((v) => v.r === rec && v.x.pouco)) ? [el('p', { className: 'com-ic alerta' }, ac('alerta', 18), rec.amostraPequena ? `Amostra pequena: ${inteiro(rec.times)} jogadores. Use como pista. O * marca quem tem poucas lutas.` : 'O * marca pokémon com poucas lutas nesta faixa.')] : [])));
+    $('tiers').replaceChildren(...recs.map(sobre), ...TIERS.map((t) => {
       const grupo = todos.filter((x) => x.tier === t);
       if (!grupo.length) return '';
       const n = abertos[t] ?? PAGINA;
-      return el('section', { className: `tier ${classe(t)}` }, el('h2', { ariaLabel: `Tier ${t}` }, t, ...(t === 'S+' ? [el('small', { textContent: f.uso === 'hunt' ? 'Recomendado' : 'Meta atual' })] : [])), el('div', { className: 'pecas' }, ...(t === 'S+' && !rec && lista.criterioSMais?.[f.uso] ? [el('p', { className: 'criterio' }, ic('tier', 22), lista.criterioSMais[f.uso])] : []), ...grupo.slice(0, n).map(peca), ...(grupo.length > n ? [el('button', { type: 'button', className: 'mais', dados: { mais: t }, textContent: `Mais ${inteiro(grupo.length - n)}` })] : [])));
+      return el('section', { className: `tier ${classe(t)}` }, el('h2', { ariaLabel: `Tier ${t}` }, t, ...(t === 'S+' ? [el('small', { textContent: osDois() ? 'Nos dois' : soHunt() ? 'Recomendado' : 'Meta atual' })] : [])), el('div', { className: 'pecas' }, ...(t === 'S+' && !recs.length && !osDois() && lista.criterioSMais?.[f.uso[0]] ? [el('p', { className: 'criterio' }, ic('tier', 22), lista.criterioSMais[f.uso[0]])] : []), ...grupo.slice(0, n).map(peca), ...(grupo.length > n ? [el('button', { type: 'button', className: 'mais', dados: { mais: t }, textContent: `Mais ${inteiro(grupo.length - n)}` })] : [])));
     }));
     verMapa(todos);
     $('ver-mapa').setAttribute('aria-expanded', String(f.mapa)); $('ver-mapa').lastChild.data = f.mapa ? 'Fechar mapa' : 'Ver mapa';
-    $('chave-calculo').hidden = f.uso === 'hunt' || !!rec;
     if (animado) mover(antes);
   }
 
@@ -109,7 +130,7 @@
   async function abrirFicha(nome) {
     const p = lista.pokemon.find((x) => x.formas.some((y) => y.nome === nome)), forma = p?.formas.find((x) => x.nome === nome);
     if (!p) return;
-    const tipos = forma.tipos ?? p.tipos, v = (recorte()?.pokemon[nome] ? { ...(ponto(forma) ?? forma), tier: recorte().pokemon[nome].tier } : ponto(forma) ?? forma), d = $('ficha'), faixas = (f.uso === 'hunt' ? forma.hunt : forma.pvp ?? forma)?.forcaPorFaixa ?? {};
+    const hunt = soHunt(), tipos = forma.tipos ?? p.tipos, v = ponto(forma) ?? forma, daFaixa = noRecorte(forma, recortes()), d = $('ficha'), faixas = (hunt ? forma.hunt : forma.pvp ?? forma)?.forcaPorFaixa ?? {};
     d.style.setProperty('--c1', CORES[tipos[0]]); d.style.setProperty('--c2', CORES[tipos[1] ?? tipos[0]]);
     const alvosDe = forma.hunt?.melhoresAlvos ?? {}, uma1 = f.regioes.length === 1 ? f.regioes[0] : '', alvos = uma1 ? alvosDe[uma1] ?? [] : Object.entries(alvosDe).map(([r, a]) => `${a[0]} (${r})`);
     const passos = (p.evolucoes ?? []).map((e) => `${e.para} no nível ${inteiro(e.nivel)}`);
@@ -118,20 +139,21 @@
     const contas = Object.keys(Object.fromEntries(estado.contas.filter((c) => c.nick).map((c) => [c.nick, 1]))), donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
     d.replaceChildren(
       el('button', { type: 'button', className: 'fechar', ariaLabel: 'Fechar', title: 'Fechar', onclick: () => d.close() }, ac('fechar', 16)), lugar,
-      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), ...seloClasse(forma), el('span', { className: `tier-selo ${classe(v.tier)}` }, ic('tier', 18), `Tier ${v.tier}`)),
-        el('p', { className: 'suave', textContent: f.uso === 'hunt' ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [`Força estimada ${virgula(v.forca)}.`, forma.mega ? 'Força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
-        ...((f.uso === 'hunt' ? forma.hunt : forma.pvp)?.sMais ? [el('p', { className: 'por-que tSP' }, el('b', { textContent: 'S+ ' }), (f.uso === 'hunt' ? forma.hunt : forma.pvp).sMais)] : []),
+      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), ...seloClasse(forma), el('span', { className: `tier-selo ${classe(v.tier)}` }, ic('tier', 18), `Tier ${v.tier}${hunt ? ' na Hunt' : daFaixa ? ' no geral' : ''}`), ...(daFaixa ? daFaixa.vistos.map(({ r, x }) => el('span', { className: `tier-selo ${classe(x.tier)}` }, emblema(r.liga, 20), `${r.nome}: ${x.tier}`)) : [])),
+        el('p', { className: 'suave', textContent: hunt ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [`Força estimada ${virgula(v.forca)}.`, forma.mega ? 'Força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
+        ...((hunt ? forma.hunt : forma.pvp)?.sMais ? [el('p', { className: 'por-que tSP' }, el('b', { textContent: 'S+ ' }), (hunt ? forma.hunt : forma.pvp).sMais)] : []),
         el('ul', { className: 'lista' }, el('li', {}, el('span', {}, ic('pvp'), 'Passiva de PvP'), el('b', { textContent: (forma.pvp?.passiva ?? p.passivaPvp ?? 'não tem') + (forma.pvp?.pesoPassiva != null ? ` (${forma.pvp.pesoPassiva > 0 ? '+' : ''}${virgula(forma.pvp.pesoPassiva)} na nota)` : '') })),
-          ...(f.uso === 'hunt' && alvos.length ? [el('li', {}, el('span', {}, ic('hunt'), uma1 ? `Melhores Hunts em ${uma1}` : 'Melhores Hunts'), el('b', { textContent: juntar(alvos) }))] : []),
+          ...(!hunt && forma.hunt ? [el('li', {}, el('span', {}, ic('hunt'), 'Nota de Hunt'), el('b', { textContent: `${virgula(forma.hunt.forca)} de 100, tier ${forma.hunt.sMais ? 'S+' : forma.hunt.tier}` }))] : []),
+          ...(hunt && alvos.length ? [el('li', {}, el('span', {}, ic('hunt'), uma1 ? `Melhores Hunts em ${uma1}` : 'Melhores Hunts'), el('b', { textContent: juntar(alvos) }))] : []),
           ...(p.capturar ? [el('li', {}, el('span', {}, ic('mapa'), 'Onde capturar'), el('b', { textContent: `${p.capturar}, ${p.regiao}${nivelHunt ? `, nível ${nivelHunt}` : ''}` }))] : []), ...(passos.length ? [el('li', {}, el('span', {}, ic('shiny'), 'Evolui para'), el('b', { textContent: juntar(passos) }))] : [])),
         el('button', { type: 'button', className: 'forte comparar', onclick: () => { d.close(); escolherPar(forma.nome); } }, ac('comparar', 20), 'Comparar com outro'),
         el('h3', {}, ic('bola'), 'Nas suas contas'), el('div', { className: 'fila', id: 'ficha-contas' }, ...(contas.length ? contas.map((n) => {
           const x = donos.find((y) => y.nick === n);
           return el('button', { type: 'button', className: `dono ${cor(n)}`, ariaPressed: String(!!x), disabled: !!x && !x.mao, title: x && !x.mao ? 'Lido do jogo' : 'Clique para marcar ou desmarcar', onclick: () => { hub.tenho(n, p.nome, !x); setTimeout(() => abrirFicha(nome), 120); } }, el('i'), el('b', { textContent: n }), x ? (x.nivel ? `nível ${inteiro(x.nivel)}${x.nota ? `, nota ${x.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : ''}` : 'marcado por você') : 'não tem');
         }) : [el('p', { className: 'suave', textContent: 'As contas aparecem quando estiverem abertas.' })])),
-        ...(f.uso === 'pvp' && lista.recortes?.length ? [el('h3', {}, ic('pvp'), 'No meta, por faixa do ranking'), el('ul', { className: 'por-faixa' }, ...lista.recortes.map((r) => { const x = r.pokemon[nome]; return el('li', {}, emblema(r.liga, 30), el('b', { textContent: r.nome }), ...(x ? [el('span', { textContent: `em ${pct(x.uso)} dos times` }), el('span', { textContent: x.vitorias == null ? 'vitórias: sem dado' : `vence ${pct(x.vitorias)}${x.pouco ? ' *' : ''}` }), el('strong', { className: classe(x.tier), textContent: x.tier })] : [el('span', { className: 'suave', textContent: 'não apareceu' })])); }))] : []),
+        ...(!hunt && lista.recortes?.length ? [el('h3', {}, ic('pvp'), 'No meta, por faixa do ranking'), el('ul', { className: 'por-faixa' }, ...lista.recortes.map((r) => { const x = r.pokemon[nome]; return el('li', {}, emblemaFaixa(r, 32), el('b', { textContent: r.nome }), ...(x ? [el('span', { textContent: `em ${pct(x.uso)} dos times` }), el('span', { textContent: x.vitorias == null ? 'vitórias: sem dado' : `vence ${pct(x.vitorias)}${x.pouco ? ' *' : ''}` }), el('strong', { className: classe(x.tier), textContent: x.tier })] : [el('span', { className: 'suave', textContent: 'não apareceu' })])); }))] : []),
         el('h3', {}, ic('status'), 'Status base'), el('ul', { className: 'barras' }, ...STATUS.map(([k, n]) => barra(n, forma.base?.[k] ?? 0, 200))),
-        ...(Object.keys(faixas).length ? [el('h3', {}, ic('mapa'), f.uso === 'hunt' ? 'Nota de Hunt por região' : 'Força por região'), el('ul', { className: 'barras' }, ...lista.regioes.filter((r) => faixas[r.nome] != null).map((r) => barra(`Até ${r.nome}`, f.uso === 'hunt' ? faixas[r.nome] : faixas[r.nome] - 30, f.uso === 'hunt' ? 100 : 40, virgula(faixas[r.nome]))))] : [])));
+        ...(Object.keys(faixas).length ? [el('h3', {}, ic('mapa'), hunt ? 'Nota de Hunt por região' : 'Força por região'), el('ul', { className: 'barras' }, ...lista.regioes.filter((r) => faixas[r.nome] != null).map((r) => barra(`Até ${r.nome}`, hunt ? faixas[r.nome] : faixas[r.nome] - 30, hunt ? 100 : 40, virgula(faixas[r.nome]))))] : [])));
     if (!d.open) d.showModal();
     const b = el('button', { type: 'button', className: 'boneco', title: 'Clique', onclick: () => uma(b, 'pula') }, await figuras.andar(forma.nome, 192, 3));
     lugar.append(b);
@@ -184,11 +206,11 @@
     $('tier-data').textContent = `Atualizada em ${data(lista.atualizado)}. Clique num pokémon para abrir a ficha.`;
     const botao = (grupo, valor, texto, sub, icone) => el('button', { type: 'button', className: 'chip', dados: { [grupo]: valor } }, icone ?? '', texto, ...(sub ? [el('small', { textContent: sub })] : []));
     const area = (r, de, titulo) => el('button', { type: 'button', className: `area${r === 'Outland' ? ' de-farm' : ''}`, dados: { regiao: r }, title: titulo }, mapaRegiao.miniatura(r), el('b', { textContent: r }), el('small', { textContent: `Nv ${inteiro(de)}+` }), ...(r === 'Outland' ? [el('span', { className: 'selo-farm' }, ic('hunt', 16), 'Farm')] : []));
-    $('f-regiao').replaceChildren(el('button', { type: 'button', className: 'area todas', dados: { regiao: '' } }, el('span', { className: 'mini-mapa' }, ic('mapa', 52)), el('b', { textContent: 'Todas' }), el('small', { textContent: 'sem limite' })), ...porNivel().map(([r, de]) => area(r, de, r === 'Outland' ? 'Marcar ou desmarcar a Outland, lugar de farm a partir do nível 150' : `Marcar ou desmarcar ${r}`)));
+    $('f-regiao').replaceChildren(...porNivel().map(([r, de]) => area(r, de, r === 'Outland' ? 'Marcar ou desmarcar a Outland, lugar de farm a partir do nível 150' : `Marcar ou desmarcar ${r}`)));
     const faixaRank = (id, titulo, sub, figura) => el('button', { type: 'button', className: 'recorte', dados: { recorte: id } }, figura, el('span', {}, el('b', { textContent: titulo }), el('small', { textContent: sub })));
-    $('f-recorte').replaceChildren(faixaRank('', 'Geral', 'Força estimada', ic('tier', 40)), ...(lista.recortes ?? []).map((r) => faixaRank(r.id, r.nome, r.sub ?? '', emblema(r.liga, 44))));
-    $('f-tipo').replaceChildren(botao('tipo', '', 'Todos os tipos', null, ic('ultra', 18)), ...Object.keys(CORES).map((t) => { const b = botao('tipo', t, t, null, icTipo(t)); b.style.setProperty('--c1', CORES[t]); b.classList.add('tipo'); return b; }));
-    $('f-classe').replaceChildren(botao('classe', '', 'Todas as classes', null, ic('pvp', 18)), ...CLASSES.map(([n, nome, simbolo, dica]) => { const b = botao('classe', String(n), nome, null, el('i', { className: 'simbolo', textContent: simbolo })); b.title = `${nome}: ${dica} no PvP`; return b; }));
+    $('f-recorte').replaceChildren(...(lista.recortes ?? []).map((r) => faixaRank(r.id, r.nome, r.sub ?? '', emblemaFaixa(r, 46))));
+    $('f-tipo').replaceChildren(...Object.keys(CORES).map((t) => { const b = botao('tipo', t, t, null, icTipo(t)); b.style.setProperty('--c1', CORES[t]); b.classList.add('tipo'); return b; }));
+    $('f-classe').replaceChildren(...CLASSES.map(([n, nome, simbolo, dica]) => { const b = botao('classe', String(n), nome, null, el('i', { className: 'simbolo', textContent: simbolo })); b.title = `${nome}: ${dica} no PvP`; return b; }));
     const m = lista.medidoOuEstimado ?? {};
     $('tier-nota').replaceChildren(...[lista.comoFoiCalculada, lista.comoFoiCalculadaPvp ?? 'A Passiva de PvP aparece na ficha de cada pokémon, mas a força ainda não separa o peso dela.', lista.comoFoiCalculadaHunt, 'Medido: a porcentagem de vitórias no Diamante e o número de lutas. Estimado: a força, a força por região e as megas.', lista.observacao?.replace(/"provado"[^.]*\./, 'Com prova: 20 ou mais lutas reais analisadas.'), m.megas?.replace(/^Estimado: /, 'Megas: '), `Fonte: ${lista.fonte}.`].filter(Boolean).map((t) => el('p', { textContent: t })));
     desenharLista(false);
@@ -201,11 +223,13 @@
   $('filtros').onclick = (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    for (const g of ['uso', 'forma', 'meus', 'tipo', 'classe']) if (b.dataset[g] !== undefined) f[g] = f[g] === b.dataset[g] && (g === 'tipo' || g === 'classe') ? '' : b.dataset[g];
-    if (b.dataset.recorte !== undefined) f.recorte = b.dataset.recorte;
+    for (const g of GRUPOS) { const v = b.dataset[g]; if (v !== undefined) f[g] = f[g].includes(v) ? f[g].filter((x) => x !== v) : [...f[g], v]; }
+    if (!f.uso.length) zerar('uso'); // sem PvP nem Hunt nao ha nota: volta para o PvP
+    const limpar = b.id === 'limpar-tudo' ? [...GRUPOS, 'regiao'] : [b.dataset.limpar];
+    for (const g of limpar) if (g === 'regiao') { f.regioes = []; f.noMapa = ''; } else if (g) zerar(g);
+    if (b.id === 'limpar-tudo') f.busca = $('f-busca').value = '';
     const r = b.dataset.regiao;
-    if (r === '') { f.regioes = []; f.noMapa = ''; }
-    else if (r) {
+    if (r) {
       const tinha = f.regioes.includes(r), ordem = porNivel().map(([x]) => x);
       f.regioes = ordem.filter((x) => (x === r ? !tinha : f.regioes.includes(x)));
       if (!tinha) f.noMapa = r; else if (f.noMapa === r) f.noMapa = f.regioes.at(-1) ?? '';
@@ -215,7 +239,6 @@
     for (const t in abertos) delete abertos[t];
     desenharLista();
   };
-  $('f-calculo').onchange = (ev) => { f.calculo = ev.target.checked; desenharLista(); };
   mapaRegiao.aoClicar(abrir);
   hub.aoLugares(async () => { await mapaRegiao.carregar(); if (aba === 'tier' && lista) verMapa(escolher()); });
   let esperaBusca;

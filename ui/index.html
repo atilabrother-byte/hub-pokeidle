@@ -46,20 +46,30 @@
   <div id="tela-tier" role="tabpanel" hidden>
     <section class="cartao" id="filtros">
       <div class="titulo"><h1 data-ic="tier" data-px="32">Tier list</h1><p id="tier-data"></p>
-        <div class="pilula" id="f-uso" role="group" aria-label="Para quê"><button data-ic="hunt" data-uso="hunt">Hunt</button><button data-ic="pvp" data-uso="pvp">PvP</button></div></div>
-      <div id="f-regiao" role="group" aria-label="Região"></div>
-      <div id="f-recorte" role="group" aria-label="Faixa do ranking" hidden></div>
-      <button type="button" id="ver-mapa" class="forte" data-ic="mapa" data-px="22" aria-expanded="false" aria-controls="mapa-caixa">Ver mapa</button>
+        <button type="button" id="limpar-tudo" class="chip" data-ac="fechar" data-px="14" hidden>Limpar filtros</button>
+        <label id="busca" data-ac="lupa"><input id="f-busca" type="search" placeholder="Buscar pokémon" aria-label="Buscar pokémon" autocomplete="off" spellcheck="false"></label></div>
+      <div id="blocos">
+        <section class="bloco" id="b-uso" aria-labelledby="t-uso"><header><h2 id="t-uso" data-ic="pvp" data-px="22">Para quê</h2><button type="button" class="limpar" data-limpar="uso" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-uso"><button data-ic="pvp" data-uso="pvp">PvP</button><button data-ic="hunt" data-uso="hunt">Hunt</button></div></section>
+        <section class="bloco" id="b-forma" aria-labelledby="t-forma"><header><h2 id="t-forma" data-ic="mega" data-px="22">Forma</h2><button type="button" class="limpar" data-limpar="forma" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-forma"><button data-ic="status" data-forma="base">Status base</button><button data-ic="mega" data-forma="mega">Mega</button></div></section>
+        <section class="bloco" id="b-meus" aria-labelledby="t-meus"><header><h2 id="t-meus" data-ic="bola" data-px="22">Nas minhas contas</h2><button type="button" class="limpar" data-limpar="meus" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-meus"><button data-ac="certo" data-meus="tenho">Já tenho</button><button data-ac="falta" data-meus="falta">Falta</button></div></section>
+        <section class="bloco" id="b-prova" aria-labelledby="t-prova"><header><h2 id="t-prova" data-ic="prova" data-px="22">Base do cálculo</h2><button type="button" class="limpar" data-limpar="prova" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-prova"><button data-ac="certo" data-prova="lutas">Lutas reais</button><button data-ac="lapis" data-prova="calculo">Só cálculo</button></div></section>
+        <section class="bloco" id="b-classe" aria-labelledby="t-classe"><header><h2 id="t-classe" data-ic="alvo" data-px="22">Classe no PvP</h2><button type="button" class="limpar" data-limpar="classe" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-classe"></div></section>
+        <section class="bloco" id="b-tipo" aria-labelledby="t-tipo"><header><h2 id="t-tipo" data-ic="ultra" data-px="22">Tipo</h2><button type="button" class="limpar" data-limpar="tipo" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div class="opcoes" id="f-tipo"></div></section>
+        <section class="bloco" id="b-recorte" aria-labelledby="t-recorte"><header><h2 id="t-recorte" data-ic="tier" data-px="22">Meta por faixa do ranking</h2><button type="button" class="limpar" data-limpar="recorte" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div id="f-recorte"></div></section>
+        <section class="bloco" id="b-regiao" aria-labelledby="t-regiao"><header><h2 id="t-regiao" data-ic="mapa" data-px="22">Região</h2><button type="button" id="ver-mapa" class="chip" data-ic="mapa" data-px="18" aria-expanded="false" aria-controls="mapa-caixa">Ver mapa</button><button type="button" class="limpar" data-limpar="regiao" data-ac="fechar" data-px="12" hidden>Limpar</button></header>
+          <div id="f-regiao"></div>
       <div id="mapa-caixa" hidden><div class="opcoes" id="mapa-trocar" role="group" aria-label="Qual mapa mostrar" hidden></div><div class="mapa-mundi" id="mapa-mundi"><div id="mapa-tela"></div></div>
         <div id="mapa-zoom"><button type="button" data-zoom="1" aria-label="Aproximar">+</button><button type="button" data-zoom="-1" aria-label="Afastar">−</button><button type="button" data-ac="tela" data-zoom="0">Ver tudo</button></div>
         <p id="mapa-nota"></p></div>
-      <div class="fila">
-        <div class="opcoes" id="f-forma" role="group" aria-label="Forma"><button data-ic="status" data-forma="base">Status base</button><button data-ic="mega" data-forma="melhor">Com mega</button><button data-ic="mega" data-forma="mega">Só mega</button></div>
-        <div class="opcoes" id="f-meus" role="group" aria-label="Nas minhas contas"><button data-ac="grade" data-meus="todos">Todos</button><button data-ac="certo" data-meus="tenho">Já tenho</button><button data-ac="falta" data-meus="falta">Falta</button></div>
-        <label class="chave" id="chave-calculo"><input type="checkbox" id="f-calculo" role="switch"><span class="com-ic" data-ic="prova">Incluir os sem prova em lutas</span></label>
-        <label id="busca" data-ac="lupa"><input id="f-busca" type="search" placeholder="Buscar pokémon" aria-label="Buscar pokémon" autocomplete="off" spellcheck="false"></label></div>
-      <div class="fila" id="f-classe" role="group" aria-label="Classe no PvP"></div>
-      <div class="fila" id="f-tipo" role="group" aria-label="Tipo"></div>
+          </section>
+      </div>
     </section>
     <p id="tier-resumo" role="status"></p>
     <div id="tiers"></div>
