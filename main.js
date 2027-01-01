@@ -9,7 +9,6 @@ const { Arte } = require('./arte');
 const { Lives } = require('./lives');
 const { Posse } = require('./posse');
 const { Lugares, lerMarcadores } = require('./lugares');
-const formatos = require('./formatos');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
@@ -27,7 +26,6 @@ app.setPath('sessionData', PASTA);
 // HUB_JOGO so existe para testar com uma pagina local, nunca no app instalado.
 const GAME = (!app.isPackaged && process.env.HUB_JOGO) || 'https://pokeidle.io/multi';
 const BARRA = 54; // igual a --barra em ui/jogo.css
-const FAIXA = 128; // igual a --faixa em ui/jogo.css: a gaveta de escolher a tela
 const LER_MS = 5_000;
 const UPDATE_EVERY_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
@@ -43,7 +41,7 @@ const NOVIDADES = LISTA.replace('tierlist', 'novidades'), NOVIDADES_MS = 36e5;
 const MERCADO = 'https://pokeidlelab.com.br', MERCADO_MS = 10 * 60_000; // fecha o site depois disso sem ser visto
 const LIVES_MS = 15_000;
 
-let win, mini, game, retry, abrindo = true, painel = false, faixa = false, contas = [], online = null, updateReady = false, quitting = false, recarregou = 0;
+let win, mini, game, retry, abrindo = true, painel = false, contas = [], online = null, updateReady = false, quitting = false, recarregou = 0;
 
 const ninguem = () => powerMonitor.getSystemIdleTime() >= PARADO_S;
 
@@ -53,8 +51,7 @@ const openOutside = (url) => { if (isWeb(url)) shell.openExternal(url); };
 
 function layout() {
   const [width, height] = win.getContentSize();
-  const topo = BARRA + (faixa ? FAIXA : 0);
-  game.setBounds({ x: 0, y: topo, width, height: Math.max(0, height - topo) });
+  game.setBounds({ x: 0, y: BARRA, width, height: Math.max(0, height - BARRA) });
   game.setVisible(!painel && !abrindo);
   // Lives e Mercado so aparecem no espaco que a aba reserva. Escondida, a live fica pequena: a qualidade automatica cai junto.
   const noPalco = (tela, nome) => {
@@ -186,7 +183,7 @@ function create() {
   game.webContents.on('will-navigate', (event) => { if (!isGame(event.url)) { event.preventDefault(); openOutside(event.url); } });
   game.webContents.on('did-fail-load', (_e, code, _d, _u, mainFrame) => { if (mainFrame && code !== -3) { failed = true; setOnline(false); reloadSoon(); } });
   game.webContents.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) failed = false; });
-  game.webContents.on('did-finish-load', () => { if (!failed) setOnline(true); estiloTela = null; vestirTela(); });
+  game.webContents.on('did-finish-load', () => { if (!failed) setOnline(true); });
   game.webContents.on('render-process-gone', () => { if (!quitting) { setOnline(false); reloadSoon(); } });
   let travada;
   game.webContents.on('unresponsive', () => { clearTimeout(travada); travada = setTimeout(() => game.webContents.forcefullyCrashRenderer(), TRAVOU_MS); }); // cai em render-process-gone
@@ -266,7 +263,7 @@ function tellPanel() {
   mini?.webContents.send('estado', { contas: contas.map(({ vaga, nick, nivel, jogando, atencao, situacao }) => ({ vaga, nick, nivel, jogando, atencao, situacao })), online });
   contarPainel();
 }
-const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, telas: ajustes?.telas ?? null, faixa, maximizada: win.isMaximized(), lives: lives?.publico(contas) ?? null,
+const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, maximizada: win.isMaximized(), lives: lives?.publico(contas) ?? null,
   // O que e grande so vai com o painel aberto.
   ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas, posse: posse.lista(), novidades: novas && { ...novas, tier: lista?.atualizado } } : {}) });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
@@ -345,39 +342,11 @@ ipcMain.handle('cofre', async (event, acao, dado) => {
   } catch { return { erro: 'Não consegui guardar neste computador. Tente de novo.' }; }
 });
 
-// Opcoes de tela: um estilo por cima da pagina do Multi. Nada e clicado e as contas nao recarregam.
-let estiloTela = null, folga = 6, vestindo = Promise.resolve();
-const vestirTela = () => (vestindo = vestindo.then(async () => {
-  if (game.webContents.isDestroyed()) return;
-  // No arranjo de uma conta so, a pagina nao reencaixa as outras. Troca a preferencia salva e abre de novo, uma vez.
-  if (ajustes.telas) {
-    const trocou = await game.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "(() => { const e = JSON.parse(localStorage.getItem('multi-tela')); if (e?.arranjo !== 'um') return false; e.arranjo = 'foco'; localStorage.setItem('multi-tela', JSON.stringify(e)); return true; })()" }]).catch(() => false);
-    if (trocou) { game.webContents.loadURL(GAME); return; }
-  }
-  const velho = estiloTela;
-  folga = folga === 6 ? 7 : 6;
-  estiloTela = await game.webContents.insertCSS(formatos.estilo(ajustes.telas, folga));
-  if (velho) await game.webContents.removeInsertedCSS(velho);
-}).catch(() => {}));
-ipcMain.on('telas', (event, pedido) => {
-  if (!fromPanel(event)) return;
-  ajustes.telas = formatos.limpar(pedido);
-  salvarAjustes(); vestirTela(); tellPanel();
-});
 const acoesJanela = { minimizar: () => win.minimize(), tamanho: () => (win.isMaximized() ? win.unmaximize() : win.maximize()), fechar: () => win.close() };
 ipcMain.on('janela', (event, acao) => { if (fromPanel(event) && Object.hasOwn(acoesJanela, acao)) acoesJanela[acao](); });
-ipcMain.on('faixa', (event, on) => { if (fromPanel(event)) { faixa = on === true; layout(); tellPanel(); } });
-// Poe a conta no lugar grande, pela mesma funcao que a pagina usa quando voce clica na conta.
-ipcMain.on('conta-grande', async (event, n) => {
-  if (!fromPanel(event) || ![1, 2, 3, 4].includes(n)) return;
-  if (ajustes.telas) { ajustes.telas = formatos.limpar({ ...ajustes.telas, ordem: [n, ...ajustes.telas.ordem] }); salvarAjustes(); await vestirTela(); }
-  await game.webContents.executeJavaScript(`window.multiCasca?.tornarPrincipal(${n})`).catch(() => {});
-  ler();
-});
 
 function mostrarPainel(on) {
   painel = on;
-  faixa = false;
   if (!on) travarCofre();
   layout();
   (painel ? win : game).webContents.focus();
@@ -408,7 +377,7 @@ function abrirGuardados() {
   metas = lerJson('metas.json');
   diario = new Diario(lerJson('diario.json'));
   ajustes = lerJson('ajustes.json');
-  ajustes.telas = formatos.limpar(ajustes.telas);
+  delete ajustes.telas; // opcao que saiu na 4.2.2
   posse = new Posse(lerJson('posse.json'));
   lugares = new Lugares(lerJson('lugares.json'));
   buscarJson('https://pokeidle.io/assets/world/map-markers.json').then((j) => { lugares.site = lerMarcadores(j); }).catch(() => {});

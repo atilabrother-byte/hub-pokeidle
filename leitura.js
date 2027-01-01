@@ -45,7 +45,7 @@ function coletar() {
   document.querySelectorAll('.mt-vaga').forEach((vaga, i) => {
     if (!vaga.classList.contains('usada')) return;
     const texto = (raiz, s) => raiz?.querySelector(s)?.textContent.trim() ?? '';
-    const c = { vaga: i + 1, nick: texto(vaga, '.mt-nick'), situacao: texto(vaga, '.mt-onde'), atencao: vaga.classList.contains('atencao'), grande: vaga.classList.contains('principal'), jogando: false };
+    const c = { vaga: i + 1, nick: texto(vaga, '.mt-nick'), situacao: texto(vaga, '.mt-onde'), atencao: vaga.classList.contains('atencao'), jogando: false };
     const d = vaga.querySelector('iframe')?.contentDocument;
     if (d?.querySelector('#app:not(.hidden)')) {
       c.jogando = true;

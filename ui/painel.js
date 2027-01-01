@@ -182,8 +182,7 @@ function desenhar(e) {
   const contas = ordenar(e.contas), jogando = contas.filter(bem);
   $('painel').hidden = !e.painel;
   document.querySelector('.barra nav').hidden = !e.painel;
-  $('fichas').hidden = $('escolher-tela').hidden = e.painel;
-  desenharFaixa(e);
+  $('fichas').hidden = e.painel;
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
@@ -194,7 +193,7 @@ function desenhar(e) {
   if (e.escondido) return;
   trocar($('pontos'), pontosNaBarra(e));
   trocar($('fichas'), e.online === false ? [el('span', { className: 'ficha' }, luz(false), 'Sem conexão, tentando de novo')]
-    : e.contas.map((c) => el('button', { type: 'button', className: 'ficha', title: 'Pôr esta conta no lugar grande', dados: { grande: c.vaga }, ariaPressed: String(!!c.grande) }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
+    : e.contas.map((c) => el('span', { className: 'ficha' }, luz(bem(c)), el('b', { textContent: nomeDe(c) }), c.jogando && c.nivel ? `Nv ${inteiro(c.nivel)}` : c.situacao)));
   const evento = contas.find((c) => c.evento)?.evento, tipo = contas.find((c) => c.tipoDia)?.tipoDia;
   $('evento').hidden = !evento && !tipo;
   const [frase, relogio] = $('evento').children;
