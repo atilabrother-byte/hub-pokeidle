@@ -73,7 +73,6 @@ function cartao(c, i) {
   if (grande && c.alvo) n.append(el('p', { className: 'suave com-ic' }, ic('boost', 22), `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}`));
   const time = (c.time ?? []).filter((p) => grande || p.campo);
   if (time.length) n.append(el('div', { className: 'time' }, ...time.map((p) => el('span', { className: p.campo ? 'campo' : '', title: p.campo ? 'Em campo' : '' }, figuras.icone(p.nome, 32), `${p.nome} ${p.nivel == null ? '' : inteiro(p.nivel)}`))));
-  if (grande) n.append(grafico(el('span', { className: 'suave' }, ic('xp', 18), 'XP por hora, últimas 24 horas'), c.nick, estado.horas ?? [], 'x', 1));
   const bonus = bonusDe(c);
   if (bonus.length) n.append(el('p', { className: 'rodape' }, ...bonus.map((b) => el('span', {}, ic(/^VIP/.test(b) ? 'vip' : /boss/i.test(b) ? 'boss' : /^(Twitch|Kick)/.test(b) ? 'lives' : 'boost', 18), b))));
   return n;
