@@ -1,6 +1,6 @@
 // Deck Pokeidle: janela propria para o Multi oficial (pokeidle.io/multi) e um painel local.
 // O app nao clica nem joga: abre o jogo, le os numeros da tela para o painel e se atualiza.
-const { app, BrowserWindow, clipboard, Notification, WebContentsView, dialog, ipcMain, net, powerMonitor, powerSaveBlocker, safeStorage, screen, shell } = require('electron');
+const { app, BrowserWindow, clipboard, ClipboardItem, Notification, WebContentsView, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, safeStorage, screen, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +16,7 @@ const { Anotacoes } = require('./anotacoes');
 const { Festa } = require('./festa');
 const { Desempenho } = require('./desempenho');
 const { Posicao } = require('./posicao');
+const { montar } = require('./print');
 const { trocarIcones } = require('./atalho');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
@@ -219,6 +220,22 @@ ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.m
 ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : id === 'folha' ? arte.pixels(arte.publico()?.folha.url) : arte.boneco(Number(id))) : null));
 ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
 let classes;
+// Print do que ele esta vendo no Deck, so para a area de transferencia. Nunca com os acessos: la tem senha.
+async function tirarPrint() {
+  if (win.isContentProtected() || cofre?.aberto) return { erro: 'Feche os acessos antes do print' };
+  const foto = async (c) => { const i = await c.capturePage(), { width: w, height: h } = i.getSize(); return { buf: i.toBitmap(), w, h }; };
+  const base = await foto(win.webContents), escala = base.w / win.getContentSize()[0], camadas = [];
+  for (const v of win.contentView.children) {
+    if (!v.webContents || v.webContents === win.webContents || v.webContents.isDestroyed() || !v.getVisible()) continue;
+    const b = v.getBounds(), f = await foto(v.webContents);
+    if (f.w) camadas.push({ ...f, x: Math.round(b.x * escala), y: Math.round(b.y * escala), vidro: v === gaveta.tela || v === festeiro.tela });
+  }
+  if (win.isContentProtected() || !base.w) return { erro: 'Não deu certo, tente de novo' };
+  const png = nativeImage.createFromBitmap(montar(base, camadas), { width: base.w, height: base.h }).toPNG();
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+  return {};
+}
+ipcMain.handle('print', (event, aba) => (!fromPanel(event) ? {} : painel && aba === 'acessos' ? { erro: 'Nos acessos não, por causa das senhas' } : tirarPrint().catch(() => ({ erro: 'Não deu certo, tente de novo' }))));
 let chance, passivas;
 ipcMain.handle('passivas', (event) => (fromPanel(event) ? (passivas ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'passivas.json'), 'utf8'))) : null));
 ipcMain.handle('chance', (event) => (fromPanel(event) ? (chance ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'chance-time.json'), 'utf8'))) : null));

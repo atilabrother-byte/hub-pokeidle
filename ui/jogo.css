@@ -256,3 +256,4 @@ dt .ic{object-fit:contain;image-rendering:pixelated}
 .prazos{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 10px;padding:0}.prazos li{display:flex;align-items:center;gap:8px;font-size:15px}
 @media (min-width:1121px){.principal .numeros>div:last-child:nth-child(5n+4){grid-column:span 2}}
 .grade-eq.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+#b-print{width:auto;grid-auto-flow:column;gap:7px;padding:0 12px 1px;color:#fff;font:700 13px var(--titulo);text-shadow:var(--fio);white-space:nowrap}#b-print.feito{--mad:#2f8a4a;--mad-esc:#1d5c30;--mad-quente:#4db36b;--mad-luz2:#8fe0a5;background:#2f8a4a}#b-print.falhou{background:#a8352b}

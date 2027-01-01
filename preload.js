@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('hub', {
   gaveta: (qual, x) => ipcRenderer.send('gaveta', qual, x),
   notas: (acao, i, texto) => ipcRenderer.invoke('notas', acao, i, texto),
   cotacoes: (qual, n) => ipcRenderer.invoke('cotacoes', qual, n),
+  print: (aba) => ipcRenderer.invoke('print', aba),
   copiar: (texto) => ipcRenderer.invoke('copiar', texto),
   versoes: () => ipcRenderer.invoke('versoes'),
   precos: () => ipcRenderer.invoke('precos'),

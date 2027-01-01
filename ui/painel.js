@@ -265,6 +265,16 @@ document.querySelector('.barra nav').onclick = (ev) => { const b = ev.target.clo
 $('contas').onclick = (ev) => { const b = ev.target.closest('[data-meta]'); if (b) editarMeta(b); };
 $('do-dia').onchange = (ev) => { const { nick, item } = ev.target.dataset; if (item) hub.marcar(nick, item, ev.target.checked); };
 document.querySelector('.barra').addEventListener('click', (ev) => { const b = ev.target.closest('[data-gaveta]'); if (b) hub.gaveta(b.dataset.gaveta, b.getBoundingClientRect().left); });
+// Copia a tela do Deck para colar no chat. O botao conta se deu certo.
+$('b-print').onclick = async () => {
+  const b = $('b-print'), texto = b.querySelector('span');
+  if (b.disabled) return;
+  b.disabled = true;
+  const r = await hub.print(aba);
+  b.classList.toggle('feito', !r?.erro); b.classList.toggle('falhou', !!r?.erro);
+  texto.textContent = r?.erro ?? 'Copiado! Cole no chat: Ctrl+V';
+  setTimeout(() => { b.classList.remove('feito', 'falhou'); texto.textContent = 'Print'; b.disabled = false; }, r?.erro ? 4000 : 2500);
+};
 $('abrir').onclick = () => { hub.painel(!estado.painel); };
 addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel && !document.querySelector('dialog[open]')) { hub.painel(false); } });
 $('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
