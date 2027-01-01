@@ -56,6 +56,10 @@ jobs:
           if (-not (Test-Path "$dados/historico.json") -and -not (Test-Path "$dados/Local State")) { throw 'O Deck nao usa a pasta antiga.' }
           if (Test-Path "$env:APPDATA/Deck Pokeidle/Partitions") { throw 'O Deck criou outra pasta de logins.' }
           if (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Hub Pokeidle.exe') { throw 'O programa antigo ficou instalado.' }
-          Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))/*Pokeidle*" | Select-Object -Expand Name
+          $atalho = Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))/*Pokeidle*.lnk" | Select-Object -First 1
+          $a = (New-Object -ComObject WScript.Shell).CreateShortcut($atalho.FullName)
+          "$($atalho.Name) | $($a.TargetPath) | $($a.IconLocation)"
+          if ($a.IconLocation -notlike '*deck-master.ico*' -or $a.TargetPath -notlike '*Deck Pokeidle.exe') { throw 'O atalho nao recebeu o icone novo.' }
+          if (-not (Test-Path ($a.IconLocation -replace ',\d+$',''))) { throw 'O arquivo do icone nao existe.' }
       - if: steps.v.outputs.nova == 'sim'
         run: gh release create "${{ steps.v.outputs.tag }}" --target "$GITHUB_SHA" --title "Deck Pokeidle ${{ steps.v.outputs.tag }}" --notes "Baixe o arquivo Instalar-Deck-Pokeidle.exe e abra." dist/Instalar-Deck-Pokeidle.exe dist/Instalar-Deck-Pokeidle.exe.blockmap dist/latest.yml

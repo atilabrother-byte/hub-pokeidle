@@ -14,3 +14,8 @@ test('time so de agua: sobra contra fogo, falta cobrir agua, fraco a planta', ()
   assert.ok(s.length); assert.ok(!s.some((x) => x.entra.nome === 'Poliwrath'));
   assert.equal(analisar([], meta).cobre, 0);
 });
+test('classe: a escolhida pelo jogo vale mais que a conta dos status', () => {
+  const { classeDe } = require('../ui/tipos'), def = require('../dados/classes.json').classes, b = (hp, atk, spa) => ({ hp, atk, spa });
+  assert.equal(classeDe('Lapras', b(130, 85, 85), def), 2); assert.equal(classeDe('Jynx', b(65, 50, 115), def), 3); assert.equal(classeDe('Blastoise', b(79, 83, 85), def), 2);
+  assert.equal(classeDe('Rampardos', b(97, 165, 65), def), 1); assert.equal(classeDe('X', b(60, 60, 110), def), 4); assert.equal(classeDe('X', null, def), null);
+});

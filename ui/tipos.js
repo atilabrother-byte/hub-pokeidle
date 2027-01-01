@@ -48,4 +48,13 @@ function sugerir(equipe, candidatos, meta, quantas = 3) {
   }
   return saida.sort((a, b) => b.ganho + (b.entra.bonus ?? 0) - a.ganho - (a.entra.bonus ?? 0)).slice(0, quantas);
 }
-if (typeof module !== 'undefined') module.exports = { TIPOS, ATAQUE, contra, melhorGolpe, analisar, sugerir, notaDaEquipe };
+// Classe de alcance no PvP, com os nomes e os simbolos do jogo. A equipe do jogo escolheu a de algumas especies; nas outras ela sai dos status base.
+const CLASSES = [[1, 'Lutador', '🗡️', 'corpo a corpo'], [2, 'Atirador', '2🏹', 'ataca a 2 casas'], [3, 'Especialista', '3🏹', 'ataca a 3 casas'], [4, 'Caster', '4🏹', 'ataca a 4 casas']];
+function classeDe(nome, base, definidas) {
+  const fixa = definidas?.[String(nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()];
+  if (fixa) return fixa;
+  if (!base) return null;
+  const folga = base.spa - Math.max(base.atk, base.hp);
+  return folga <= 0 ? 1 : folga < 25 ? 2 : folga < 50 ? 3 : 4;
+}
+if (typeof module !== 'undefined') module.exports = { TIPOS, ATAQUE, contra, melhorGolpe, analisar, sugerir, notaDaEquipe, CLASSES, classeDe };

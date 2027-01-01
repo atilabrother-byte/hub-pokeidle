@@ -14,6 +14,7 @@ const { Precos } = require('./precos');
 const { Cotacoes } = require('./cotacoes');
 const { Anotacoes } = require('./anotacoes');
 const { Festa } = require('./festa');
+const { trocarIcones } = require('./atalho');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
@@ -201,7 +202,8 @@ ipcMain.on('animar', (event, on) => { if (fromPanel(event)) { ajustes.parado = o
 ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.marcar(nick, nome, on === true); salvarPosse(); tellPanel(); } });
 ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : arte.boneco(Number(id))) : null));
 ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
-ipcMain.handle('tier', (event) => (fromPanel(event) ? lista : null));
+let classes;
+ipcMain.handle('tier', (event) => { if (!fromPanel(event) || !lista) return null; classes ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'classes.json'), 'utf8')).classes; return { ...lista, classes }; });
 const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try { gravar('posse.json', JSON.stringify(posse.dados())); } catch { posse.mudou = true; } };
 
 // Tier list: a copia que vem com o Deck, trocada pela do repositorio quando sai uma mais nova.
@@ -243,7 +245,7 @@ function guard(contents) {
 
 function create() {
   win = new BrowserWindow({
-    show: false, width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#0b0b0d', autoHideMenuBar: true, title: 'Deck Pokeidle',
+    show: false, width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#0b0b0d', autoHideMenuBar: true, title: 'Deck Pokeidle', icon: path.join(__dirname, 'ui', 'deck-master.ico'),
     titleBarStyle: 'hidden', // os botoes da janela sao desenhados na barra, com o visual do jogo
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
@@ -588,11 +590,20 @@ function startUpdates() {
 // Sem isto, um erro do app abriria uma janela de erro e ficaria parado a noite toda.
 process.on('uncaughtException', () => { if (app.isReady() && process.uptime() > 60) { quitting = true; app.relaunch(); app.exit(1); } });
 
+function iconeNovo() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const menu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), fixos = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
+  try {
+    const { trocados } = trocarIcones({ shell, pastas: [app.getPath('desktop'), menu, fixos], exe: process.execPath, origem: path.join(__dirname, 'ui', 'deck-master.ico'), destino: app.getPath('userData') });
+    if (trocados) require('child_process').execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], () => {}); // pede ao Windows que redesenhe os icones
+  } catch { /* o icone nao pode impedir o Deck de abrir */ }
+}
+
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.setAppUserModelId('app.hubpokeidle.desktop');
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('before-quit', () => { if (historico) salvarHistorico(); });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); abrirGuardados(); manterInicio(); create(); abrirLives(); janelinha(!!ajustes.janelinha); startUpdates(); });
+  app.whenReady().then(() => { powerSaveBlocker.start('prevent-app-suspension'); powerMonitor.on('lock-screen', travarCofre); abrirGuardados(); manterInicio(); create(); iconeNovo(); abrirLives(); janelinha(!!ajustes.janelinha); startUpdates(); });
 }
