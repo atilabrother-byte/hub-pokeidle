@@ -8,6 +8,7 @@ const os = require('os');
 const { Arte } = require('./arte');
 const { Lives } = require('./lives');
 const { Posse } = require('./posse');
+const { Lugares, lerMarcadores } = require('./lugares');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
@@ -24,7 +25,8 @@ app.setPath('sessionData', PASTA);
 
 // HUB_JOGO so existe para testar com uma pagina local, nunca no app instalado.
 const GAME = (!app.isPackaged && process.env.HUB_JOGO) || 'https://pokeidle.io/multi';
-const BARRA = 44; // igual a --barra em ui/index.html
+const BARRA = 54; // igual a --barra em ui/jogo.css
+const MADEIRA = { dia: { color: '#bd6951', symbolColor: '#ffffff' }, noite: { color: '#5a3038', symbolColor: '#ffffff' } };
 const LER_MS = 5_000;
 const UPDATE_EVERY_MS = 5 * 60_000;
 const RETRY_MS = 10_000;
@@ -65,7 +67,7 @@ function layout() {
   }
 }
 
-let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista;
+let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista, lugares, corDaBarra = 'dia';
 const falhou = new Set();
 const novaTela = (partition) => {
   const tela = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, backgroundThrottling: false } });
@@ -119,6 +121,7 @@ const irPara = (aba, dado) => { mostrarPainel(true); win.webContents.send('ir', 
 ipcMain.on('animar', (event, on) => { if (fromPanel(event)) { ajustes.parado = on !== true; salvarAjustes(); tellPanel(); } });
 ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.marcar(nick, nome, on === true); salvarPosse(); tellPanel(); } });
 ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : arte.boneco(Number(id))) : null));
+ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
 ipcMain.handle('tier', (event) => (fromPanel(event) ? lista : null));
 const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try { gravar('posse.json', JSON.stringify(posse.dados())); } catch { posse.mudou = true; } };
 
@@ -150,7 +153,7 @@ function guard(contents) {
 function create() {
   win = new BrowserWindow({
     show: false, width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#0b0b0d', autoHideMenuBar: true, title: 'Deck Pokeidle',
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0b0b0d', symbolColor: '#f4f4f5', height: BARRA - 1 },
+    titleBarStyle: 'hidden', titleBarOverlay: { ...MADEIRA.dia, height: BARRA - 6 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
   win.removeMenu();
@@ -358,6 +361,8 @@ function abrirGuardados() {
   diario = new Diario(lerJson('diario.json'));
   ajustes = lerJson('ajustes.json');
   posse = new Posse(lerJson('posse.json'));
+  lugares = new Lugares(lerJson('lugares.json'));
+  buscarJson('https://pokeidle.io/assets/world/map-markers.json').then((j) => { lugares.site = lerMarcadores(j); }).catch(() => {});
   arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) });
   buscarLista();
   setInterval(buscarLista, LISTA_MS);
@@ -448,6 +453,12 @@ async function ler() {
     const agora = Date.now(), antes = contas;
     contas = lidas.map((c) => ({ ...ritmo.somar(c, agora, metas[c.nick]), estoque: consumo.somar(c, agora) }));
     posse.somar(contas); salvarPosse();
+    lugares.somar(contas);
+    for (const c of contas) delete c.mapa;
+    if (lugares.mudou) { lugares.mudou = false; try { gravar('lugares.json', JSON.stringify(lugares.dados())); win.webContents.send('lugares'); } catch { lugares.mudou = true; } }
+    // O Deck escurece junto com o modo noturno do jogo.
+    const cor = contas.some((c) => c.jogando) && contas.every((c) => !c.jogando || c.noite) ? 'noite' : 'dia';
+    if (cor !== corDaBarra) { corDaBarra = cor; win.setTitleBarOverlay({ ...MADEIRA[cor], height: BARRA - 6 }); }
     conferir(antes, agora);
     tellPanel();
   } catch { /* pagina trocando: le de novo na proxima volta */ } finally { lendo = false; }

@@ -1,8 +1,8 @@
 // Lives da Twitch e da Kick dentro do Deck, sem som. O Deck abre a pagina e le os pontos que ela mostra.
 // Quem resgata e ele: os termos das duas proibem acesso automatizado.
 const SITES = {
-  Twitch: { url: (canal) => `https://www.twitch.tv/${canal}`, entrar: 'https://www.twitch.tv/login', hosts: ['twitch.tv'], precos: { xp: 300, captura: 500, shiny: 1000 } },
-  Kick: { url: (canal) => `https://kick.com/${canal}`, entrar: 'https://kick.com/', hosts: ['kick.com'], precos: { xp: 200, captura: 500, shiny: 1000 } },
+  Twitch: { inicio: 'https://www.twitch.tv/', url: (canal) => `https://www.twitch.tv/${canal}`, entrar: 'https://www.twitch.tv/login', hosts: ['twitch.tv'], precos: { xp: 300, captura: 500, shiny: 1000 } },
+  Kick: { inicio: 'https://kick.com/', url: (canal) => `https://kick.com/${canal}`, entrar: 'https://kick.com/', hosts: ['kick.com'], precos: { xp: 200, captura: 500, shiny: 1000 } },
 };
 const LOGINS = ['accounts.google.com', 'appleid.apple.com', 'facebook.com', 'amazon.com', 'id.kick.com', 'passport.twitch.tv'];
 const AVISO_MS = 3 * 36e5;
@@ -22,6 +22,10 @@ function canalDe(texto) {
   const canal = (m ? m[1] : t).toLowerCase();
   return /^[a-z0-9_-]{2,30}$/.test(canal) ? canal : null;
 }
+
+// O canal que esta na tela agora, pelo endereco. Paginas do proprio site nao sao canais.
+const NAO_CANAL = /^(directory|login|signup|settings|subscriptions|inventory|drops|wallet|search|videos?|downloads|turbo|jobs|following|browse|category|categories|clips|dashboard|auth|popout|moderator|u|p|store|privacy|legal|about|help|community-guidelines)$/;
+function canalAgora(url) { const c = /^https:\/\//.test(url) && /\/\/[^/]+\/[^/?#]/.test(url) ? canalDe(url) : null; return c && !NAO_CANAL.test(c) ? c : null; }
 
 const dono = (url, hosts) => { try { const u = new URL(url); return u.protocol === 'https:' && hosts.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)); } catch { return false; } };
 
@@ -53,7 +57,7 @@ class Lives {
     this.ajustes.canais ??= {};
   }
 
-  comecar() { for (const s in SITES) if (this.ajustes[s].ligada && this.ajustes[s].canal) this.abrir(s); }
+  comecar() { for (const s in SITES) if (this.ajustes[s].ligada) this.abrir(s); }
 
   abrir(site, url) {
     let tela = this.telas.get(site);
@@ -72,23 +76,23 @@ class Lives {
       c.on('render-process-gone', () => { this.fechar(site); this.mudou(); });
     }
     this.estado[site] = { desde: Date.now() };
-    tela.webContents.loadURL(url ?? SITES[site].url(this.ajustes[site].canal)).catch(() => {});
+    tela.webContents.loadURL(url ?? (this.ajustes[site].canal ? SITES[site].url(this.ajustes[site].canal) : SITES[site].inicio)).catch(() => {});
     return tela;
   }
 
   fechar(site) { const t = this.telas.get(site); this.telas.delete(site); delete this.estado[site]; if (t) { this.tirar?.(t); if (!t.webContents.isDestroyed()) t.webContents.close(); } }
 
+  // Sem canal, abre o ultimo assistido ou a pagina inicial, e ele escolhe a live na propria tela.
   ligar(site, texto) {
     if (!SITES[site]) return { erro: 'Não permitido.' };
-    const canal = canalDe(texto);
-    if (!canal) return { erro: 'Escreva só o nome do canal, como aparece no endereço da live.' };
+    const canal = canalDe(texto) ?? this.ajustes[site].canal ?? '';
     this.ajustes[site] = { canal, ligada: true };
     this.guardar.gravar(this.ajustes); this.abrir(site); this.mudou();
     return {};
   }
 
   desligar(site) { if (!SITES[site]) return {}; this.ajustes[site].ligada = false; this.guardar.gravar(this.ajustes); this.fechar(site); this.mudou(); return {}; }
-  entrar(site) { if (SITES[site]) { this.abrir(site, SITES[site].entrar); this.mudou(); } return {}; }
+  entrar(site) { if (SITES[site]) { this.ajustes[site].ligada = true; this.guardar.gravar(this.ajustes); this.abrir(site, SITES[site].entrar); this.mudou(); } return {}; }
   recarregar(site) { if (this.telas.has(site)) this.abrir(site); return {}; }
 
   // O jogo mostra a lista oficial na janela de bonus; o Deck aprende com ela.
@@ -108,6 +112,8 @@ class Lives {
       const lido = await c.executeJavaScriptInIsolatedWorld(999, [{ code: `(${lerPagina})(${JSON.stringify(site)})` }]).catch(() => null);
       const e = this.estado[site];
       if (!lido || !e) continue;
+      e.canal = canalAgora(c.getURL());
+      if (e.canal && lido.aoVivo && e.canal !== this.ajustes[site].canal) { this.ajustes[site].canal = e.canal; this.guardar.gravar(this.ajustes); }
       const pontos = numeroDe(lido.pontos);
       Object.assign(e, { logado: lido.logado, aoVivo: lido.aoVivo, bau: lido.bau, pontos: pontos ?? (lido.logado ? e.pontos : null) ?? null });
       if (lido.aoVivo) { e.viu = agora; e.caiu = false; }
@@ -121,9 +127,9 @@ class Lives {
   bonusAte(site, contas) { return Math.max(0, ...contas.map((c) => c.lives?.[site]?.ate ?? 0)); }
 
   publico(contas) {
-    return Object.fromEntries(Object.keys(SITES).map((s) => [s, { ...this.estado[s], aberta: this.telas.has(s), canal: this.ajustes[s].canal, precos: SITES[s].precos, bonusAte: this.bonusAte(s, contas),
+    return Object.fromEntries(Object.keys(SITES).map((s) => [s, { ...this.estado[s], aberta: this.telas.has(s), canal: this.estado[s]?.canal ?? null, ultimo: this.ajustes[s].canal, precos: SITES[s].precos, bonusAte: this.bonusAte(s, contas),
       vinculadas: contas.filter((c) => c.lives?.[s] && c.lives[s].situacao !== 'conectar').map((c) => c.nick), canais: this.ajustes.canais[s] ?? null }]));
   }
 }
 
-module.exports = { Lives, SITES, numeroDe, canalDe, resgate };
+module.exports = { Lives, SITES, numeroDe, canalDe, canalAgora, resgate };

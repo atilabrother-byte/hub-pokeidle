@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { juntarCatalogos, lerManifesto, chave } = require('../arte');
 const { Posse, limpar } = require('../posse');
-const { numeroDe, canalDe, resgate, Lives } = require('../lives');
+const { numeroDe, canalDe, canalAgora, resgate, Lives } = require('../lives');
 
 test('figura: o catalogo novo vale mais, e a mega sai do indice', () => {
   const d = juntarCatalogos({ atlas: { slots: { 60009: [8, 0] }, image: '/assets/x.webp', cols: 16, rows: 2 }, lab: { patches: [] }, catalogos: [{ creatures: [{ pokeId: 9, name: 'Blastoise', looktype: 33 }] }],
@@ -38,13 +38,17 @@ test('lives: pontos, canal e hora de resgatar', () => {
   assert.equal(resgate('Kick', 200, 1000 + 36e5, 1000).hora, false);
 });
 
+test('lives: descobre o canal pelo endereco da tela', () => {
+  assert.deepEqual(['https://www.twitch.tv/fulano', 'https://kick.com/Beltrano/videos', 'https://www.twitch.tv/', 'https://www.twitch.tv/directory/following', 'https://kick.com/browse'].map(canalAgora), ['fulano', 'beltrano', null, null, null]);
+});
 test('lives: avisa uma vez, e nunca clica', async () => {
   const avisos = [], rodou = [];
-  const c = { setAudioMuted() {}, setWindowOpenHandler() {}, on() {}, loadURL: async () => {}, isDestroyed: () => false, isLoading: () => false, executeJavaScriptInIsolatedWorld: async (_m, [{ code }]) => { rodou.push(code); return { logado: true, aoVivo: true, pontos: '400', bau: true }; } };
+  const c = { setAudioMuted() {}, setWindowOpenHandler() {}, on() {}, loadURL: async () => {}, isDestroyed: () => false, isLoading: () => false, getURL: () => 'https://www.twitch.tv/fulano', executeJavaScriptInIsolatedWorld: async (_m, [{ code }]) => { rodou.push(code); return { logado: true, aoVivo: true, pontos: '400', bau: true }; } };
   const l = new Lives({ ver: () => ({ webContents: c }), guardar: { ler: () => null, gravar() {} }, mudou() {}, aviso: (t) => avisos.push(t), fora() {} });
   assert.deepEqual(l.ligar('Twitch', 'fulano'), {});
   await l.ler([], 1e12); await l.ler([], 1e12 + 5000);
   assert.deepEqual(avisos, ['Dá para resgatar na Twitch']);
   assert.ok(rodou.every((x) => !/\.click\(|dispatchEvent|fetch\(/.test(x)));
   assert.equal(l.publico([]).Twitch.pontos, 400);
+  assert.equal(l.publico([]).Twitch.canal, 'fulano');
 });

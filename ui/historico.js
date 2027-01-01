@@ -26,7 +26,7 @@
     if (aba !== 'historico') return;
     const nicks = [...cores.keys()];
     trocar($('noites'), noite(e.noite));
-    $('grafico-titulo').textContent = `${campo === 'x' ? 'XP' : 'Coins'} por hora`;
+    trocar($('grafico-titulo'), [ic(campo === 'x' ? 'xp' : 'coins', 24), `${campo === 'x' ? 'XP' : 'Coins'} por hora`]);
     for (const b of document.querySelectorAll('#grafico button')) b.setAttribute('aria-pressed', String(b.dataset.campo ? b.dataset.campo === campo : Number(b.dataset.dias) === dias));
     trocar($('graficos'), nicks.map((n) => grafico(conta(n), n, e.horas ?? [], campo, dias)));
     trocar($('lista-recordes'), recordes(e.recordes, nicks));

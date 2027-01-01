@@ -1,7 +1,7 @@
 {
   "name": "hub-pokeidle",
   "productName": "Deck Pokeidle",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Deck nao oficial para as suas contas do pokeidle.io",
   "author": "Deck Pokeidle",
   "main": "main.js",
@@ -25,6 +25,7 @@
       "diario.js",
       "arte.js",
       "posse.js",
+      "lugares.js",
       "lives.js",
       "dados/**",
       "preload.js",

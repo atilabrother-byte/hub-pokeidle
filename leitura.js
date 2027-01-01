@@ -72,6 +72,10 @@ function coletar() {
         const total = Number(texto(d, lado === 'colecao' ? '#depot-colecao-cnt' : '#depot-guardados-cnt').replace(/\D/g, ''));
         if (lado === 'colecao' || lado === 'depot') c.guardados = { lado, completo: total === linhas.length, lista: linhas.map((p) => ({ id: p.dataset.id, texto: texto(p, '.pl-nome'), titulo: p.title.split('\n')[0], nv: texto(p, '.pl-lv'), nota: /N\s*(\d{1,2}[.,]\d{1,3})(?!\d)/.exec(p.textContent)?.[1] ?? '' })) };
       }
+      // Posicao das hunts, so enquanto a janela Mapa esta aberta.
+      const tela = d.querySelector('#mapa-tela'), larg = parseFloat(tela?.style.width), alt = parseFloat(tela?.style.height);
+      if (larg > 0 && alt > 0) c.mapa = { regiao: d.querySelector('#f-regiao .mapa-reg-bt.on')?.dataset.regiao ?? '', pontos: [...tela.querySelectorAll('.marcador')].map((m) => { const [nome, resto = ''] = m.title.split('\n')[0].split(' — '); return { nome, nivel: Number(resto.replace(/\D/g, '')) || 0, x: parseFloat(m.style.left) / larg, y: parseFloat(m.style.top) / alt }; }) };
+      c.noite = d.documentElement.classList.contains('night-mode');
       // Lista oficial de canais, quando a janela do bonus de live esta aberta.
       for (const [site, k] of [['Twitch', 'tw'], ['Kick', 'kk']]) {
         const canais = [...d.querySelectorAll(`a.${k}-canal`)];

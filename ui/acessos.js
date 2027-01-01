@@ -32,7 +32,7 @@
       pin.value = repete.value = '';
       if (r) lista(r.contas); else pin.focus();
     };
-    tela.replaceChildren(el('h1', { textContent: 'Acessos das contas' }),
+    tela.replaceChildren(el('h1', {}, ic('chave', 32), 'Acessos das contas'),
       el('p', { textContent: existe ? 'Digite o PIN para ver.' : 'Ficam guardados só neste computador, criptografados. Se esquecer o PIN, será preciso apagar e digitar tudo de novo.' }), forma);
     pin.focus();
   }
@@ -65,7 +65,7 @@
 
   function lista(contas) {
     aviso = el('p', { className: 'erro', role: 'alert' });
-    tela.replaceChildren(el('h1', { textContent: 'Acessos das contas' }), el('p', { textContent: 'Trava sozinha depois de 2 minutos sem uso ou quando você volta ao jogo.' }),
+    tela.replaceChildren(el('h1', {}, ic('chave', 32), 'Acessos das contas'), el('p', { textContent: 'Trava sozinha depois de 2 minutos sem uso ou quando você volta ao jogo.' }),
       ...contas.map(acesso), aviso, el('div', { className: 'acoes' }, botao('Adicionar conta', () => editar({ criada: true, entrar: 'email' }), contas.some((c) => c.email) ? 'forte' : 'link'), botao('Colar meus acessos', colar, contas.some((c) => c.email) ? 'link' : 'forte'), botao('Travar agora', () => hub.cofre('travar'))));
   }
 
@@ -80,7 +80,7 @@
       const r = await pedir('colar', texto.value);
       if (r) { texto.value = ''; lista(r.contas); }
     };
-    tela.replaceChildren(el('h1', { textContent: 'Colar meus acessos' }), el('p', { textContent: 'Copie a mensagem com as contas, cole aqui com Ctrl+V e clique em Preencher. O texto não sai deste computador.' }), forma);
+    tela.replaceChildren(el('h1', {}, ic('chave', 32), 'Colar meus acessos'), el('p', { textContent: 'Copie a mensagem com as contas, cole aqui com Ctrl+V e clique em Preencher. O texto não sai deste computador.' }), forma);
     texto.focus();
   }
 

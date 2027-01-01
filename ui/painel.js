@@ -29,7 +29,7 @@ function bonusDe(c) {
 }
 
 const falta = (m) => (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo');
-const numero = (nome, valor, classe = '') => el('div', {}, el('dt', { textContent: nome }), el('dd', { textContent: valor, className: classe }));
+const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, ic(icone, 18), nome), el('dd', { textContent: valor, className: classe }));
 const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, textContent: c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível', title: 'Clique para escolher outro nível' });
 
 function cartao(c, i) {
@@ -39,11 +39,11 @@ function cartao(c, i) {
   if (grande) n.style.setProperty('--n', Math.max(1, estado.contas.length - 1));
   if (!bem(c)) n.append(el('p', { className: 'motivo', textContent: `Parada: ${(c.situacao || 'fora do jogo').toLowerCase()}` }));
   if (grande) n.append(svg('svg', { class: 'marca', viewBox: '0 0 32 32', 'aria-hidden': 'true' }, svg('use', { href: '#bola' })));
-  n.append(el('div', { className: 'cabeca' }, medidor(c), el('div', {}, el('h2', { textContent: nomeDe(c) }), el('p', { className: 'suave', textContent: c.jogando ? c.hunt || c.situacao : '' }))));
+  n.append(el('div', { className: 'cabeca' }, medidor(c), el('div', {}, el('h2', { textContent: nomeDe(c) }), c.jogando ? el('p', { className: 'suave onde' }, ic('mapa', 16), c.hunt || c.situacao) : '')));
   if (!c.jogando) return n;
   const pocao = c.estoque?.find((e) => e.id === 'pocao');
-  const nums = [numero('XP por hora', medida(c.xpHora)), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'ouro'), numero('Coins por hora', medida(c.coinsHora))];
-  if (pocao) nums.push(pocao.dura ? numero('Poções duram', tempo(pocao.dura)) : numero('Poções', pocao.n));
+  const nums = [numero('XP por hora', medida(c.xpHora), 'xp'), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'coins', 'ouro'), numero('Coins por hora', medida(c.coinsHora), 'porhora')];
+  if (pocao) nums.push(pocao.dura ? numero('Poções duram', tempo(pocao.dura), 'pocao') : numero('Poções', pocao.n, 'pocao'));
   n.append(el('dl', { className: 'numeros' }, ...nums));
   const barra = el('i');
   barra.style.setProperty('--p', c.meta ? Math.min(1, c.nivel / c.meta.meta) : 1);
@@ -51,9 +51,9 @@ function cartao(c, i) {
   if (grande && c.alvo) n.append(el('p', { className: 'suave', textContent: `Fim do Boost, no nível ${inteiro(c.alvo.meta)}: ${falta(c.alvo)}` }));
   const time = (c.time ?? []).filter((p) => grande || p.campo);
   if (time.length) n.append(el('div', { className: 'time' }, ...time.map((p) => el('span', { className: p.campo ? 'campo' : '', title: p.campo ? 'Em campo' : '' }, figuras.icone(p.nome, 32), `${p.nome} ${p.nivel == null ? '' : inteiro(p.nivel)}`))));
-  if (grande) n.append(grafico(el('span', { className: 'suave', textContent: 'XP por hora, últimas 24 horas' }), c.nick, estado.horas ?? [], 'x', 1));
+  if (grande) n.append(grafico(el('span', { className: 'suave' }, ic('xp', 18), 'XP por hora, últimas 24 horas'), c.nick, estado.horas ?? [], 'x', 1));
   const bonus = bonusDe(c);
-  if (bonus.length) n.append(el('p', { className: 'rodape', textContent: bonus.join(' · ') }));
+  if (bonus.length) n.append(el('p', { className: 'rodape' }, ...bonus.map((b) => el('span', {}, ic(/^VIP/.test(b) ? 'vip' : /boss/i.test(b) ? 'boss' : /^(Twitch|Kick)/.test(b) ? 'lives' : 'boost', 18), b))));
   return n;
 }
 
@@ -89,7 +89,8 @@ function ligas(lista) {
 }
 
 const dataHora = (t) => { const d = new Date(t), hoje = d.toDateString() === new Date().toDateString(); return `${hoje ? 'hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
-const horario = (x) => el('li', {}, x.nome, el('span', { className: x.quando - Date.now() < 36e5 ? 'alerta' : '', textContent: x.quando - Date.now() < 864e5 ? `em ${tempo(x.quando - Date.now())}` : dataHora(x.quando) }));
+const ICONE_HORA = [[/raid/i, 'boss'], [/showdown/i, 'torneio'], [/amador|campeonato|mundial|torneio/i, 'trofeu'], [/tipo|sazonal/i, 'evento'], [/ranque|semana|pvp/i, 'pvp'], [/catch|captur/i, 'bola'], [/passe/i, 'passe']];
+const horario = (x) => el('li', {}, el('span', {}, ic(ICONE_HORA.find(([r]) => r.test(x.nome))?.[1] ?? 'agenda'), x.nome), el('span', { className: x.quando - Date.now() < 36e5 ? 'alerta' : '', textContent: x.quando - Date.now() < 864e5 ? `em ${tempo(x.quando - Date.now())}` : dataHora(x.quando) }));
 
 // O jogo mostra se o Passe esta por resgatar e se o voto abriu. O resto ele marca.
 const TAREFAS = [['passe', 'Resgatar o Passe'], ['voto', 'Votar no jogo'], ['prey', 'Giro grátis da Prey'], ['live', 'Bônus de live ligado']];
@@ -103,7 +104,7 @@ function tarefas(contas, marcas) {
     if (id === 'voto' && c.pendente?.voto) return texto('já pode votar', 'alerta');
     return el('input', { type: 'checkbox', className: 'marca-dia', checked: !!marcas?.[`${c.nick} ${id}`], ariaLabel: `${id === 'voto' ? 'Votei' : 'Girei a Prey'} na ${c.nick}`, dados: { nick: c.nick, item: id } });
   };
-  return [tabela(['', ...vale.map((c) => c.nick)], TAREFAS.map(([id, nome]) => [nome, ...vale.map((c) => celula(c, id))])), el('p', { className: 'nota', textContent: 'As caixinhas zeram à meia-noite de Brasília.' })];
+  return [tabela(['', ...vale.map((c) => c.nick)], TAREFAS.map(([id, nome]) => [el('span', { className: 'com-ic' }, ic({ passe: 'passe', voto: 'voto', prey: 'prey', live: 'lives' }[id]), nome), ...vale.map((c) => celula(c, id))])), el('p', { className: 'nota', textContent: 'As caixinhas zeram à meia-noite de Brasília.' })];
 }
 const tabela = (titulos, linhas) => el('table', { className: 'tabela' }, el('thead', {}, el('tr', {}, ...titulos.map((t) => el('th', { textContent: t })))), el('tbody', {}, ...linhas.map((l) => el('tr', {}, ...l.map((v) => el('td', {}, v))))));
 
@@ -111,7 +112,7 @@ const tabela = (titulos, linhas) => el('table', { className: 'tabela' }, el('the
 const ESSENCIAIS = ['pocao', 'revive', 'voltarHunt', 'melhorHunt'];
 const pesada = (m) => m && (m.livre / m.total < 0.1 || m.usa / m.total > 0.5);
 function dicas({ contas, memoria, lives }) {
-  const lista = [], dica = (nick, texto) => lista.push(el('li', {}, el('span', {}, el('b', { textContent: nick }), ` ${texto}`)));
+  const lista = [], dica = (nick, texto) => lista.push(el('li', {}, ic(/estoque/.test(texto) ? 'pocao' : /Passe/.test(texto) ? 'passe' : /live|pontos/.test(texto) ? 'lives' : /VIP/.test(texto) ? 'vip' : /mem[óo]ria/.test(texto) ? 'config' : /parada/.test(texto) ? 'corda' : 'estrela', 22), el('span', {}, el('b', { textContent: nick }), ` ${texto}`)));
   for (const c of contas) {
     const nick = nomeDe(c);
     if (!bem(c)) { dica(nick, `está parada: ${(c.situacao || 'fora do jogo').toLowerCase()}.`); continue; }
@@ -132,7 +133,7 @@ function dicas({ contas, memoria, lives }) {
     if (l.caiu) dica(site, 'ficou sem live. Escolha outro canal na aba Lives.');
   }
   if (pesada(memoria)) dica('O computador', 'está com pouca memória livre. Ligue o Modo Economia do Multi nas contas de farm.');
-  if (!lista.length) lista.push(el('li', { className: 'bem', textContent: contas.length ? 'Tudo certo. As contas estão jogando com as automações principais ligadas.' : 'Feche o painel e entre nas suas contas. Elas aparecem aqui sozinhas.' }));
+  if (!lista.length) lista.push(el('li', { className: 'bem' }, ic('bola', 22), contas.length ? 'Tudo certo. As contas estão jogando com as automações principais ligadas.' : 'Feche o painel e entre nas suas contas. Elas aparecem aqui sozinhas.'));
   return lista;
 }
 
@@ -167,6 +168,7 @@ function desenhar(e) {
   $('atualizar').hidden = !e.updateReady;
   document.body.classList.toggle('vivo', e.painel && !e.escondido && e.animar !== false);
   document.body.classList.toggle('parado', e.animar === false);
+  document.documentElement.classList.toggle('noite', contas.some((c) => c.jogando) && contas.every((c) => !c.jogando || c.noite));
   figuras.correr(document.body.classList.contains('vivo'));
   if (e.escondido) return;
   trocar($('pontos'), pontosNaBarra(e));
@@ -198,7 +200,7 @@ function desenhar(e) {
   animar(e);
 }
 const entrada = () => uma($(`tela-${aba}`), 'entra');
-const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}${l.resgate?.hora || l.bau ? ' chama' : ''}`, dados: { site }, title: 'Abrir a live' }, el('b', { textContent: site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos), ...(l.bau ? [el('em', { textContent: 'baú +50' })] : l.resgate?.hora ? [el('em', { textContent: 'resgatar' })] : [])));
+const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}`, dados: { site }, title: l.canal ? `${site}: ${l.canal}` : 'Abrir a live' }, el('b', { textContent: site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos)));
 
 function mudarAba(id) {
   if (id === aba) return;
