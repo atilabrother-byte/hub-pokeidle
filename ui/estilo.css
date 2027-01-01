@@ -50,7 +50,7 @@ dt{color:var(--suave);font-size:13px}dd{margin:0;font-size:17px;font-weight:600}
 
 #dicas{display:grid;gap:10px}#dicas li{display:flex;gap:12px;align-items:baseline}#dicas b{font-weight:600}
 #dicas li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermelho);flex:none;transform:translateY(-1px)}#dicas .bem::before{background:var(--ok)}
-.liga{display:flex;gap:16px;align-items:center}.liga+.liga{margin-top:14px}.escudo{width:60px;flex:none}.liga b{font-size:21px;font-weight:600;line-height:1.2}
+.liga{display:flex;gap:16px;align-items:center}.liga+.liga{margin-top:14px}.liga b{font-size:21px;font-weight:600;line-height:1.2}
 .lista{display:grid;gap:9px}.lista li{display:flex;justify-content:space-between;gap:14px}.lista li>span:last-child{color:var(--suave);text-align:right}.lista li>.alerta:last-child{color:var(--ouro)}.lista b{font-weight:600}
 .tabela{border-collapse:collapse;width:100%}.tabela th{color:var(--suave);font-weight:400;font-size:13px;text-align:left}.tabela th,.tabela td{padding:8px 14px 8px 0;border-bottom:1px solid var(--linha)}.tabela tr:last-child td{border-bottom:0}
 .nota{color:var(--suave);margin-top:12px;font-size:14px}.nota:first-child{margin-top:0}.alerta{color:var(--ouro);font-weight:600}.feito{color:var(--ok)}
@@ -81,7 +81,7 @@ figcaption{display:flex;justify-content:space-between;gap:12px;margin-bottom:10p
 /* Subiu de nivel e de liga: uma vez so. */
 .subiu .medidor{animation:pulo .5s var(--sai)}@keyframes pulo{40%{transform:scale(1.12) rotate(-8deg)}}
 .cabeca::before{content:"";position:absolute;width:78px;height:78px;border-radius:50%;border:3px solid var(--cor);opacity:0;pointer-events:none}.principal .cabeca::before{width:124px;height:124px}.subiu .cabeca::before{animation:onda .7s ease-out}@keyframes onda{from{opacity:.9}to{opacity:0;transform:scale(2.2)}}
-.girou .escudo{animation:gira .7s var(--sai)}@keyframes gira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+.girou .emblema{animation:gira .7s var(--sai)}@keyframes gira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
 /* Ao abrir o app, a Pokebola se abre em duas metades. */
 #porta{position:fixed;inset:var(--barra) 0 0;z-index:1;pointer-events:none;overflow:hidden}
 #porta div{position:absolute;left:0;right:0;height:50.2%}#porta .cima{top:0;background:#b3261d;border-bottom:14px solid #0b0b0d;animation:cima .6s var(--sai) .3s both}#porta .baixo{bottom:0;background:#2a2a30;border-top:14px solid #0b0b0d;animation:baixo .6s var(--sai) .3s both}

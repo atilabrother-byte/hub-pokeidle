@@ -13,7 +13,7 @@ function juntarCatalogos({ atlas, lab, catalogos, indice }) {
   for (const [id, o] of Object.entries(indice?.outfits ?? {})) {
     if (o.kind !== 'pokemon' && !/mega/i.test(o.name ?? '')) continue;
     const k = chave(o.name);
-    if (/^mega /.test(k) && !figura[k]) figura[k] = Number(id);
+    if (/^mega /.test(k) && (!figura[k] || o.kind === 'mega')) figura[k] = Number(id);
   }
   const usados = new Set(Object.values(figura));
   for (const id of usados) { const m = indice?.outfits?.[id]?.manifest; if (m) manifesto[id] = m; }
@@ -46,11 +46,11 @@ class Arte {
   // Ate 7 dias com a copia do disco, e procura nova a cada dia.
   async mapa() {
     this.dados ??= this.guardar.ler();
-    if (this.dados?.figura && Date.now() - this.dados.t < DIA_MS) return this.publico();
+    if (this.dados?.figura && this.dados.v === 2 && Date.now() - this.dados.t < DIA_MS) return this.publico();
     try {
       const json = (p) => this.buscar(`${SITE}/assets/${p}.json`);
       const [atlas, lab, indice, ...catalogos] = await Promise.all([json('site/assets/maps/marker-atlas'), json('creatures-sprites-lab'), json('asset-packs/outfits-index'), ...CATALOGOS.map(json)]);
-      this.dados = { ...juntarCatalogos({ atlas, lab, indice, catalogos }), t: Date.now() };
+      this.dados = { ...juntarCatalogos({ atlas, lab, indice, catalogos }), v: 2, t: Date.now() };
       this.guardar.gravar(this.dados);
     } catch { /* sem internet: vale a copia antiga, ou nenhuma figura */ }
     return this.publico();

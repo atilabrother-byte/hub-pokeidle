@@ -125,6 +125,17 @@ function coletar() {
       c.boostTexto = texto(d, '#tr-ativos .atrasados .tr-ativo-valor');
       const rank = d.querySelector('#tr-rank-box:not(.sem-rank)');
       c.pvp = rank ? { liga: texto(rank, '#tr-rank-nome'), emblema: d.querySelector('#tr-rank-emblema:not(.hidden)')?.getAttribute('src') ?? '', pr: texto(rank, '#tr-rank-pr').replace(/[^\d]/g, ''), relogio: texto(rank, '#tr-rank-decai:not(.hidden)').replace(/^\D+/, ''), urgente: !!rank.querySelector('#tr-rank-decai.urgente:not(.hidden)') } : null;
+      // Tabela do PvP aberta: so a posicao e os pontos das vagas que fecham cada liga.
+      const tabela = d.querySelector('.pvp-tab-pag')?.parentElement?.querySelector('.pvp-ladder');
+      if (tabela) c.tabela = [100, 250, 500].map((p) => [p, Number(texto(tabela, `[data-pos="${p}"] .pvp-lad-pr`).replace(/\D/g, ''))]).filter((x) => x[1]);
+      // Precos do Mercado e as medias de 7 dias da Mochila, so enquanto a janela esta aberta.
+      const precos = [], preco = (n) => n && (n.title || n.textContent);
+      for (const l of d.querySelectorAll('.cmi-linha[data-item]')) precos.push({ tipo: 'item', id: l.dataset.item, nome: texto(l, '.cmi-nome b'), ico: l.querySelector('.cmi-ico')?.dataset.ico ?? '', coins: preco(l.querySelector('.cm-preco:not(.orb)')), gemas: preco(l.querySelector('.cm-preco.orb')) });
+      for (const l of d.querySelectorAll('.cm-card-especie:not(.cm-esp-vazia)')) precos.push({ tipo: 'pokemon', nome: texto(l, '.cm-nome-txt'), coins: preco(l.querySelector('.cm-preco:not(.orb)')), gemas: preco(l.querySelector('.cm-preco.orb')) });
+      for (const l of d.querySelectorAll('.bolsa-card-rmt')) { const m = (k) => preco(l.querySelector(`.bolsa-rmt-linha[data-moeda="${k}"]:not(.vazio):not(.carregando)`)); precos.push({ tipo: 'item', media: true, id: l.querySelector('[data-rmt-item]')?.dataset.rmtItem ?? '', nome: texto(l, '.mk-nome'), coins: m('gold'), gemas: m('orb') }); }
+      if (precos.length) c.precos = precos;
+      // Parte de cada conta no desenho da pagina, para dividir a memoria do jogo entre elas.
+      c.tamanho = d.getElementsByTagName('*').length + [...d.querySelectorAll('canvas')].reduce((t, k) => t + k.width * k.height / 256, 0);
       c.autos = [...d.querySelectorAll('#auto-corpo [data-am-abrir]')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('.am-vit-nome')?.textContent.trim() ?? '', ligada: e.dataset.luz === 'on' }));
       c.estoque = [...d.querySelectorAll('#auto-itens .am-tem')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('small')?.textContent.trim() ?? '', n: e.querySelector('b')?.textContent.trim() ?? '' }));
       const faixa = d.querySelector('#evento-faixa:not(.hidden)');

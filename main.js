@@ -9,6 +9,11 @@ const { Arte } = require('./arte');
 const { Lives } = require('./lives');
 const { Posse } = require('./posse');
 const { Lugares, lerMarcadores } = require('./lugares');
+const { Escada } = require('./escada');
+const { Precos } = require('./precos');
+const { Cotacoes } = require('./cotacoes');
+const { Anotacoes } = require('./anotacoes');
+const { Festa } = require('./festa');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
 const { Discord } = require('./discord');
@@ -41,7 +46,7 @@ const NOVIDADES = LISTA.replace('tierlist', 'novidades'), NOVIDADES_MS = 36e5;
 const MERCADO = 'https://pokeidlelab.com.br', MERCADO_MS = 10 * 60_000; // fecha o site depois disso sem ser visto
 const LIVES_MS = 15_000;
 
-let win, mini, game, retry, abrindo = true, painel = false, contas = [], online = null, updateReady = false, quitting = false, recarregou = 0;
+let win, mini, game, retry, abrindo = true, painel = false, contas = [], online = null, updateReady = false, versaoNova = '', conferiu = 0, quitting = false, recarregou = 0;
 
 const ninguem = () => powerMonitor.getSystemIdleTime() >= PARADO_S;
 
@@ -60,6 +65,13 @@ function layout() {
     tela.setVisible(ver && !falhou.has(tela));
   };
   for (const [site, tela] of lives?.telas ?? []) noPalco(tela, site);
+  const { aberta, x } = gaveta;
+  if (gaveta.tela) {
+    const [l, a] = TAM_GAVETA[aberta] ?? [0, 0];
+    gaveta.tela.setVisible(!!aberta && !abrindo);
+    if (aberta) gaveta.tela.setBounds({ x: Math.max(0, Math.min(x, width - l)), y: BARRA, width: Math.min(l, width), height: Math.min(a, Math.max(0, height - BARRA)) });
+  }
+  festeiro.tela?.setBounds({ x: Math.max(0, Math.round((width - FESTA_L) / 2)), y: BARRA + 14, width: Math.min(FESTA_L, width), height: FESTA_A });
   if (mercado) {
     noPalco(mercado, 'Mercado');
     clearTimeout(fechaMercado);
@@ -67,8 +79,75 @@ function layout() {
   }
 }
 
-let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista, lugares;
+let palco = null, lives, mercado, fechaMercado, paginaMercado, posse, arte, lista, lugares, escada;
 const falhou = new Set();
+const gaveta = { tela: null, aberta: '', x: 0 }, TAM_GAVETA = { calculadora: [400, 805], notas: [460, 520], versao: [420, 470] };
+const festeiro = { tela: null, fila: [], mostrando: false }, FESTA_L = 600, FESTA_A = 250;
+let precos, cotacoes, anotacoes;
+const festa = new Festa();
+
+// Telas pequenas do proprio Deck por cima do jogo: a gaveta (calculadora e notas) e a comemoracao.
+function telaDoDeck(pagina) {
+  const t = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
+  t.setBackgroundColor('#00000000');
+  t.setVisible(false);
+  t.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  t.webContents.on('will-navigate', (ev) => ev.preventDefault());
+  t.webContents.loadFile(path.join(__dirname, 'ui', pagina));
+  win.contentView.addChildView(t);
+  return t;
+}
+const daGaveta = (event) => !!gaveta.tela && event.senderFrame === gaveta.tela.webContents.mainFrame;
+function abrirGaveta(qual) {
+  const nova = qual && !gaveta.tela;
+  gaveta.aberta = qual;
+  if (nova) { gaveta.tela = telaDoDeck('gaveta.html'); gaveta.tela.webContents.on('did-finish-load', () => { contarGaveta(); gaveta.tela.webContents.send('abrir', gaveta.aberta); }); teclas(gaveta.tela.webContents); }
+  else if (qual) { win.contentView.addChildView(gaveta.tela); gaveta.tela.webContents.send('abrir', qual); } // de novo por ultimo: fica por cima
+  layout();
+  (qual ? gaveta.tela : painel ? win : game).webContents.focus();
+  tellPanel();
+}
+ipcMain.on('gaveta', (event, qual, x) => {
+  if (!fromPanel(event) && !daGaveta(event)) return;
+  if (Number.isFinite(x)) gaveta.x = Math.round(x);
+  abrirGaveta(Object.hasOwn(TAM_GAVETA, qual) && qual !== gaveta.aberta ? qual : '');
+});
+const contarGaveta = () => { if (gaveta.tela && gaveta.aberta) gaveta.tela.webContents.send('estado', { versao: app.getVersion(), updateReady, nova: versaoNova, conferiu, conferidoJogo: novas?.conferido ?? '', contas: contas.map(({ nick, coins, gemas, diamantes, jogando, noite }) => ({ nick, coins, gemas, diamantes, jogando, noite })), animar: !ajustes?.parado }); };
+ipcMain.handle('versoes', (event) => (daGaveta(event) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'versoes.json'), 'utf8')) : []));
+const acoesNotas = { ver: () => {}, escrever: (i, t) => anotacoes.escrever(i, t), ir: (i) => anotacoes.ir(i), nova: () => anotacoes.nova(), apagar: (i) => anotacoes.apagar(i) };
+ipcMain.handle('notas', (event, acao, i, texto) => {
+  if (!daGaveta(event) || !Object.hasOwn(acoesNotas, acao)) return null;
+  acoesNotas[acao](i, texto);
+  if (acao !== 'ver') { try { gravar('notas.json', JSON.stringify(anotacoes.dados())); } catch { return { erro: 'Não consegui guardar neste computador.' }; } }
+  tellPanel();
+  return anotacoes.dados();
+});
+ipcMain.handle('cotacoes', async (event, qual, n) => {
+  if (!daGaveta(event)) return null;
+  if (qual) cotacoes.digitar(qual, n, Date.now());
+  const mudou = await cotacoes.atualizar(Date.now());
+  if (mudou || qual) try { gravar('cotacoes.json', JSON.stringify(cotacoes.dados())); } catch { /* vale ate fechar */ }
+  return { ...cotacoes.dados(), mercado: precos.coinsPorGema() };
+});
+ipcMain.handle('copiar', async (event, texto) => { if (!daGaveta(event) || !/^\d{1,16}([.,]\d{1,2})?$/.test(texto)) return false; await clipboard.writeText(texto); return true; });
+ipcMain.handle('precos', (event) => (fromPanel(event) ? { itens: precos.publico(), gema: precos.coinsPorGema() } : null));
+
+// Uma comemoracao por vez. Com a janela escondida, a aba Acessos aberta ou as animacoes desligadas, nao aparece.
+function festejar(lista) {
+  if (!lista.length || ajustes.parado || win.isMinimized() || cofre?.aberto) return;
+  festeiro.fila.push(...lista); festeiro.fila.splice(4);
+  if (!festeiro.mostrando) proximaFesta();
+}
+function proximaFesta() {
+  const f = festeiro.fila.shift();
+  clearTimeout(festeiro.relogio);
+  festeiro.mostrando = !!f;
+  if (!f) { const t = festeiro.tela; festeiro.tela = null; if (t) { win.contentView.removeChildView(t); t.webContents.close(); } return; }
+  const mostrar = () => { festeiro.tela.setVisible(true); festeiro.tela.webContents.send('festa', f); };
+  if (festeiro.tela) mostrar(); else { festeiro.tela = telaDoDeck('festa.html'); if (gaveta.tela) win.contentView.addChildView(gaveta.tela); layout(); festeiro.tela.webContents.on('did-finish-load', mostrar); }
+  festeiro.relogio = setTimeout(proximaFesta, 9_000); // se a tela nao responder, some assim mesmo
+}
+ipcMain.on('festa-fim', (event) => { if (festeiro.tela && event.senderFrame === festeiro.tela.webContents.mainFrame) proximaFesta(); });
 const novaTela = (partition) => {
   const tela = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, backgroundThrottling: false } });
   tela.webContents.session.setPermissionRequestHandler((_c, permission, done) => done(permission === 'fullscreen'));
@@ -261,15 +340,16 @@ function manterInicio() {
 const fromPanel = (event) => event.senderFrame === win.webContents.mainFrame;
 function tellPanel() {
   mini?.webContents.send('estado', { contas: contas.map(({ vaga, nick, nivel, jogando, atencao, situacao }) => ({ vaga, nick, nivel, jogando, atencao, situacao })), online });
+  contarGaveta();
   contarPainel();
 }
-const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, maximizada: win.isMaximized(), lives: lives?.publico(contas) ?? null,
+const contarPainel = () => win.webContents.send('estado', { versao: app.getVersion(), updateReady, versaoNova, online, painel, contas, meta: META, paradas: paradas.lista, comWindows: comWindows(), escondido: win.isMinimized(), ...tela, discord: !!discord?.ligado, janelinha: !!ajustes?.janelinha, animar: !ajustes?.parado, maximizada: win.isMaximized(), gaveta: gaveta.aberta, notas: anotacoes?.escritas ?? 0, lives: lives?.publico(contas) ?? null,
   // O que e grande so vai com o painel aberto.
-  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), notas: diario.notas, posse: posse.lista(), novidades: novas && { ...novas, tier: lista?.atualizado } } : {}) });
+  ...(painel && diario && !win.isMinimized() ? { agenda: agenda(Date.now()), marcas: diario.hoje(Date.now()), horas: diario.horas, hunts: diario.ranking().slice(0, 60), recordes: diario.recordes, achados: diario.achados.slice(-12), seguidas: diario.seguidas, posse: posse.lista(), escada: escada.publico(Date.now()), novidades: novas && { ...novas, tier: lista?.atualizado } } : {}) });
 ipcMain.on('painel', (event, on) => { if (fromPanel(event)) mostrarPainel(on === true); });
 ipcMain.on('estado', (event) => { if (fromPanel(event)) tellPanel(); });
 const instalar = () => { if (updateReady && !quitting) { quitting = true; autoUpdater.quitAndInstall(true, true); } };
-ipcMain.on('atualizar', (event) => { if (fromPanel(event)) instalar(); });
+ipcMain.on('atualizar', (event) => { if (fromPanel(event) || daGaveta(event)) instalar(); });
 
 // Aba Acessos: tudo fica neste computador e nada disto entra em log.
 let cofre, travaCofre;
@@ -348,6 +428,8 @@ ipcMain.on('janela', (event, acao) => { if (fromPanel(event) && Object.hasOwn(ac
 function mostrarPainel(on) {
   painel = on;
   if (!on) travarCofre();
+  gaveta.aberta = '';
+  if (on) medirMemoria();
   layout();
   (painel ? win : game).webContents.focus();
   tellPanel();
@@ -382,6 +464,10 @@ function abrirGuardados() {
   lugares = new Lugares(lerJson('lugares.json'));
   buscarJson('https://pokeidle.io/assets/world/map-markers.json').then((j) => { lugares.site = lerMarcadores(j); }).catch(() => {});
   arte = new Arte(buscarJson, { ler: () => lerJson('arte.json'), gravar: (d) => gravar('arte.json', JSON.stringify(d)) });
+  escada = new Escada(lerJson('escada.json'));
+  precos = new Precos(lerJson('precos.json'));
+  cotacoes = new Cotacoes(lerJson('cotacoes.json'), buscarJson);
+  anotacoes = new Anotacoes(lerJson('notas.json'), diario.notas);
   buscarLista();
   setInterval(buscarLista, LISTA_MS);
   buscarNovidades();
@@ -401,7 +487,6 @@ ipcMain.on('meta', (event, nick, nivel) => {
   ler();
 });
 ipcMain.on('marcar', (event, nick, item, on) => { if (fromPanel(event)) { diario.marcar(nick, item, on === true, Date.now()); salvarHistorico(); tellPanel(); } });
-ipcMain.on('notas', (event, texto) => { if (fromPanel(event) && typeof texto === 'string') { diario.notas = texto.slice(0, 20_000); salvarHistorico(); } });
 ipcMain.handle('discord', async (event, acao, link) => {
   if (!fromPanel(event)) return { erro: 'Não permitido.' };
   try {
@@ -430,7 +515,9 @@ function conferir(antes, agora) {
   discord.andar();
   const nova = historico.somar(contas, agora), pvp = historico.pvp(contas, agora);
   for (const [titulo, texto] of pvp.avisar) avisar(titulo, texto);
-  for (const a of diario.somar(contas, agora)) avisar(`${a.n} achou algo raro`, a.texto);
+  const achados = diario.somar(contas, agora);
+  for (const a of achados) avisar(`${a.n} achou algo raro`, a.texto);
+  festejar(festa.somar(contas, achados, agora));
   avisosDeHora(agora);
   tela.pvp = pvp.lista;
   if (nova) { medirMemoria(); const n = noite(agora); tela.noite = { ...n, contas: historico.resumo(n.de, n.ate) }; if (!n.correndo) for (const r of tela.noite.contas) diario.recorde(r.nick, 'noite', r.nivelAte - r.nivelDe, n.de); }
@@ -455,7 +542,8 @@ function avisosDeHora(agora) {
 
 function medirMemoria() {
   const usa = app.getAppMetrics().reduce((t, p) => t + p.memory.workingSetSize * 1024, 0);
-  tela.memoria = { usa, total: os.totalmem(), livre: os.freemem() };
+  const doJogo = app.getAppMetrics().find((p) => p.pid === game.webContents.getOSProcessId());
+  tela.memoria = { jogo: doJogo ? doJogo.memory.workingSetSize * 1024 : 0, usa, total: os.totalmem(), livre: os.freemem() };
 }
 
 let lendo = false;
@@ -474,7 +562,11 @@ async function ler() {
     contas = lidas.map((c) => ({ ...ritmo.somar(c, agora, metas[c.nick]), estoque: consumo.somar(c, agora) }));
     posse.somar(contas); salvarPosse();
     lugares.somar(contas);
-    for (const c of contas) delete c.mapa;
+    escada.somar(contas, agora);
+    if (escada.mudou) { escada.mudou = false; try { gravar('escada.json', JSON.stringify(escada.dados())); } catch { escada.mudou = true; } }
+    precos.somar(contas, agora);
+    if (precos.mudou) { precos.mudou = false; try { gravar('precos.json', JSON.stringify(precos.dados())); } catch { precos.mudou = true; } }
+    for (const c of contas) { delete c.mapa; delete c.tabela; delete c.precos; }
     if (lugares.mudou) { lugares.mudou = false; try { gravar('lugares.json', JSON.stringify(lugares.dados())); win.webContents.send('lugares'); } catch { lugares.mudou = true; } }
     conferir(antes, agora);
     tellPanel();
@@ -485,8 +577,8 @@ function startUpdates() {
   if (!app.isPackaged) return;
   autoUpdater.logger = null;
   autoUpdater.on('error', () => {}); // sem internet ou sem versao publicada: tenta de novo depois
-  autoUpdater.on('update-downloaded', () => { updateReady = true; tellPanel(); });
-  const check = () => { if (!updateReady) autoUpdater.checkForUpdates().catch(() => {}); };
+  autoUpdater.on('update-downloaded', (i) => { updateReady = true; versaoNova = /^\d[\w.-]{0,20}$/.test(i?.version) ? i.version : ''; tellPanel(); });
+  const check = () => { if (!updateReady) autoUpdater.checkForUpdates().then(() => { conferiu = Date.now(); contarGaveta(); }, () => {}); };
   check();
   setInterval(check, UPDATE_EVERY_MS);
   // Instala sozinho quando ninguem mexe no computador, mas so de dia: de madrugada nao ha quem veja se algo falhar.

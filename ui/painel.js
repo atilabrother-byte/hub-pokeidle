@@ -1,4 +1,4 @@
-let estado = { contas: [], painel: false }, aba = 'inicio', cores = new Map(), notasEm = null;
+let estado = { contas: [], painel: false }, aba = 'inicio', cores = new Map();
 
 // A conta de maior nivel e a principal: cartao grande e vermelho. As outras seguem a ordem do jogo.
 function ordenar(contas) {
@@ -41,9 +41,14 @@ function bonusDe(c) {
 }
 
 const falta = (m) => (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo');
-const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, ic(icone, 24), nome), el('dd', { textContent: valor, className: classe }));
-const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, title: 'Clique para escolher outro nível' }, ic('alvo', 18), c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível');
+const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, typeof icone === 'string' ? ic(icone, 24) : icone, nome), el('dd', { textContent: valor, className: classe }));
+const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, title: 'Clique para escolher outro nível' }, ac('lapis', 15), c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível');
 
+// As contas rodam juntas na mesma pagina: a memoria do jogo e medida, a parte de cada uma e estimada.
+function pesoDe(c) {
+  const total = estado.contas.reduce((t, x) => t + (x.jogando ? x.tamanho ?? 0 : 0), 0);
+  return estado.memoria?.jogo && total && c.tamanho ? Math.round(estado.memoria.jogo / 2 ** 20 * c.tamanho / total / 10) * 10 : null;
+}
 function cartao(c, i) {
   const grande = i === 0;
   const n = el('article', { className: `cartao conta cor${Math.min(i, 3)}${grande ? ' principal' : ''}${bem(c) ? '' : ' parada'}`, dados: { chave: nomeDe(c) } });
@@ -55,8 +60,12 @@ function cartao(c, i) {
   const pocao = c.estoque?.find((e) => e.id === 'pocao');
   const caminho = /^\/?[\w./-]+$/.test(c.pvp?.emblema ?? '') ? `/${c.pvp.emblema.replace(/^\//, '')}` : '';
   const nums = [numero('Ranqueada', c.pvp?.liga ? `${c.pvp.liga}${c.pvp.pr ? ` · ${inteiro(Number(c.pvp.pr))}` : ''}` : 'sem liga', caminho || 'pvp', 'texto'), numero('Guilda', c.guilda?.nome || 'sem guilda', c.guilda?.brasao || 'guilda', 'texto'), numero('Gemas', c.gemas == null ? '?' : curto(c.gemas), 'gemas', 'gema'), numero('Diamantes', c.diamantes == null ? '?' : curto(c.diamantes), 'diamantes', 'diamante'),
-    numero('XP por hora', medida(c.xpHora), 'xp'), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'coins', 'ouro'), numero('Coins por hora', medida(c.coinsHora), 'porhora')];
+    numero('XP por hora', medida(c.xpHora), 'treinador'), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'coins', 'ouro'), numero('Coins por hora', medida(c.coinsHora), 'porhora')];
   if (pocao) nums.push(pocao.dura ? numero('Poções duram', tempo(pocao.dura), 'pocao') : numero('Poções', pocao.n, 'pocao'));
+  const s = estado.seguidas?.[c.nick], quedas = (estado.paradas ?? []).filter((p) => p.nick === c.nick).length;
+  if (s) { const t = numero('Sem parar há', s.ate - s.de < 6e4 ? 'agora' : tempo(s.ate - s.de), ac('relogio', 20), quedas ? 'quedas' : ''); t.title = quedas ? `Parou ${quedas} ${quedas === 1 ? 'vez' : 'vezes'} nas últimas 24 horas. Veja no Histórico.` : 'Nenhuma parada nas últimas 24 horas.'; nums.push(t); }
+  const peso = pesoDe(c);
+  if (peso) { const t = numero('Peso no PC', `${peso.toLocaleString('pt-BR')} MB`, ac('memoria', 20), 'peso'); t.title = 'Memória que o jogo usa neste computador, dividida pelo tamanho de cada conta na página. É uma estimativa.'; nums.push(t); }
   n.append(el('dl', { className: 'numeros' }, ...nums));
   const barra = el('i');
   barra.style.setProperty('--p', c.meta ? Math.min(1, c.nivel / c.meta.meta) : 1);
@@ -87,22 +96,34 @@ function grafico(titulo, nick, horas, campo, dias) {
     el('div', { className: 'eixo' }, el('span', { textContent: dias === 1 ? hora(barras[0].t) : dia(barras[0].t) }), el('span', { textContent: 'agora' })));
 }
 
-const CORES_LIGA = { bronze: '#a9714a', prata: '#b9c0ca', ouro: '#e8b93a', platina: '#6fd0c5', diamante: '#6db3ff', mestre: '#c084fc', desafiante: '#ff6a60', challenger: '#ff6a60' };
-function escudo(liga) {
-  const c = CORES_LIGA[liga.toLowerCase().split(' ')[0]] ?? '#c084fc';
-  return svg('svg', { class: 'escudo', viewBox: '0 0 64 64', 'aria-hidden': 'true' }, svg('path', { d: 'M32 3l25 9v20c0 15-10 24-25 29C17 56 7 47 7 32V12z', fill: c }), svg('path', { d: 'M32 3l25 9v20c0 15-10 24-25 29z', fill: '#fff', 'fill-opacity': '.16' }), svg('path', { d: 'M18 26l14 9 14-9v8l-14 9-14-9z', fill: '#f0f0f2' }));
-}
+// Emblemas de liga do proprio jogo.
+const idLiga = (liga) => String(liga ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace('grao mestre', 'graomestre').trim().split(' ')[0];
+const emblema = (liga, px = 64) => { const n = ic(`/img/ranks/${idLiga(liga)}.webp`, px); n.classList.add('emblema'); return n; };
 function ligas(lista) {
   if (!lista?.length) return [el('p', { className: 'suave', textContent: 'Aparece aqui quando uma conta tiver liga. O ranqueado abre no nível 150.' })];
-  const linhas = lista.map((p) => el('div', { className: 'liga', dados: { chave: p.nick } }, escudo(p.liga), el('div', {}, el('b', { textContent: p.liga }),
+  const linhas = lista.map((p) => el('div', { className: 'liga', dados: { chave: p.nick } }, emblema(p.liga), el('div', {}, el('b', { textContent: p.liga }),
     el('p', { className: 'suave', textContent: `${p.nick}: ${inteiro(p.pr)} pontos${p.mudou ? `, ${sinal(p.mudou)} em 24 h` : ''}` }),
     ...(p.relogio ? [el('p', { className: p.urgente ? 'alerta' : 'suave', textContent: `Perde pontos em ${p.relogio}${p.urgente ? '. Jogue uma ranqueada.' : ''}` })] : []),
     ...(p.naReta ? [el('p', { className: p.jogou ? 'suave' : 'alerta', textContent: p.jogou ? 'Ranqueada para o prêmio: já jogou.' : 'Falta uma ranqueada para o prêmio da semana.' })] : []))));
   return [...linhas, el('p', { className: 'nota', textContent: `A semana fecha em ${tempo(lista[0].fim - Date.now())}, no sábado às 23h59 de Brasília.` })];
 }
 
+// Trilha das ligas da conta com mais pontos. Os degraus tem a mesma largura; dentro de cada um, o avanco e proporcional.
+function trilha(p, degraus, conta) {
+  const n = degraus.length, base = idLiga(p.liga);
+  const naLiga = degraus.findIndex((d) => d.id === base), i = naLiga > 4 ? naLiga : degraus.slice(0, 5).findLastIndex((d) => p.pr >= d.pr);
+  const prox = degraus[i + 1], dentro = prox ? Math.max(0, Math.min(0.96, (p.pr - degraus[i].pr) / Math.max(1, prox.pr - degraus[i].pr))) : 0;
+  const ch = degraus[n - 1], falta = ch.pr - p.pr, lugar = (i + dentro) / (n - 1);
+  const barra = el('div', { className: 'trilha-barra' }, el('i')); barra.style.setProperty('--p', lugar);
+  const eu = el('span', { className: 'trilha-eu' }, conta?.boneco?.length ? el('img', { src: conta.boneco[0], alt: '', draggable: false }) : ic('treinador', 44), el('b', { textContent: inteiro(p.pr) })); eu.style.setProperty('--p', lugar);
+  const passos = degraus.map((d, k) => { const s = el('li', { className: k < i ? 'passou' : k === i ? 'aqui' : '' }, ic(`/img/ranks/${d.id}.webp`, k === n - 1 ? 62 : 46), el('b', { textContent: d.nome }), el('small', { textContent: `${d.pr === 0 ? '0' : inteiro(d.pr)}${k > 4 && !d.atual ? ' ?' : ''}` })); return s; });
+  const quando = ch.atual ? `O corte de ${inteiro(ch.pr)} foi lido na Tabela do jogo em ${dia(ch.em)}, às ${hora(ch.em)}.` : `O corte de ${inteiro(ch.pr)} é só uma referência ${ch.em ? 'da última semana lida' : 'de 01/01/2027'}. Abra a Tabela do PvP no jogo, na primeira página, e o Deck lê o certo.`;
+  return [el('p', { className: 'trilha-frase' }, el('b', { textContent: p.nick }), base === 'challenger' ? ' já é Challenger.' : falta > 0 ? ` está em ${p.liga}. Faltam cerca de ${inteiro(falta)} pontos para o Challenger.` : ` está em ${p.liga} e já tem pontos perto do corte do Challenger.`),
+    el('div', { className: 'trilha' }, eu, barra, el('ol', {}, ...passos)), el('p', { className: 'suave', textContent: `${quando} São 100 vagas, e a tabela zera todo sábado às 23h59.` })];
+}
+
 const dataHora = (t) => { const d = new Date(t), hoje = d.toDateString() === new Date().toDateString(); return `${hoje ? 'hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
-const ICONE_HORA = [[/raid/i, 'boss'], [/showdown/i, 'torneio'], [/amador|campeonato|mundial|torneio/i, 'trofeu'], [/tipo|sazonal/i, 'evento'], [/ranque|semana|pvp/i, 'pvp'], [/catch|captur/i, 'bola'], [/passe/i, 'passe']];
+const ICONE_HORA = [[/raid/i, 'boss'], [/showdown/i, 'torneio'], [/amador|campeonato|mundial|torneio/i, 'campeonato'], [/tipo|sazonal/i, 'evento'], [/ranque|semana|pvp/i, 'pvp'], [/catch|captur/i, 'bola'], [/passe/i, 'passe']];
 const diaDe = (t) => String(t ?? '').split('-').reverse().join('/');
 // Novidades do jogo: o arquivo dados/novidades.json do repositorio. O selo diz quando a mudanca mexe com a tier list.
 function novidades(n) {
@@ -186,6 +207,9 @@ function desenhar(e) {
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
+  $('atualizar').title = e.versaoNova ? `Instalar o Deck ${e.versaoNova}. O Deck fecha e abre de novo em segundos.` : 'Instalar a versão nova'; $('versao-barra').textContent = `v${e.versao}`;
+  for (const b of document.querySelectorAll('[data-gaveta]')) b.setAttribute('aria-expanded', String(e.gaveta === b.dataset.gaveta));
+  $('tem-notas').hidden = !e.notas; $('tem-notas').textContent = e.notas > 1 ? e.notas : '';
   document.body.classList.toggle('vivo', e.painel && !e.escondido && e.animar !== false);
   document.body.classList.toggle('parado', e.animar === false);
   document.documentElement.classList.toggle('noite', contas.some((c) => c.jogando) && contas.every((c) => !c.jogando || c.noite));
@@ -205,12 +229,14 @@ function desenhar(e) {
   $('resumo').textContent = contas.length ? `Somando tudo: Coins ${curto(contas.reduce((t, c) => t + (c.coins ?? 0), 0))}${soma('xpHora') == null ? '' : `, XP por hora ${curto(soma('xpHora'))}`}` : '';
   if (!document.querySelector('.meta-campo')) trocar($('contas'), contas.map(cartao)); // nao apaga o que ele esta digitando
   trocar($('ligas'), ligas(e.pvp));
+  const topo = [...(e.pvp ?? [])].sort((a, b) => b.pr - a.pr)[0];
+  $('caminho').hidden = !topo || !e.escada;
+  if (topo && e.escada) trocar($('trilha'), trilha(topo, e.escada, contas.find((c) => c.nick === topo.nick)));
   trocar($('horarios'), (e.agenda ?? []).slice(0, 6).map(horario));
   trocar($('do-dia'), tarefas(contas, e.marcas));
   $('novidades').hidden = !e.novidades;
   if (e.novidades) trocar($('lista-novidades'), novidades(e.novidades));
   trocar($('dicas'), dicas(e));
-  if (notasEm === null && e.notas != null) { $('notas').value = e.notas; notasEm = 0; }
   $('discord-forma').hidden = e.discord;
   $('discord-desligar').hidden = !e.discord;
   $('discord-texto').textContent = e.discord ? 'Ligado. Quando uma conta parar por mais de 1 minuto, chega uma mensagem no seu Discord.' : 'Receba no celular quando uma conta parar. Só saem o nome da conta e o motivo.';
@@ -247,14 +273,12 @@ function editarMeta(b) {
   b.replaceWith(i); i.select();
 }
 
-document.querySelector('.barra nav').onclick = (ev) => { if (ev.target.dataset.aba) mudarAba(ev.target.dataset.aba); };
+document.querySelector('.barra nav').onclick = (ev) => { const b = ev.target.closest('[data-aba]'); if (b) mudarAba(b.dataset.aba); };
 $('contas').onclick = (ev) => { const b = ev.target.closest('[data-meta]'); if (b) editarMeta(b); };
 $('do-dia').onchange = (ev) => { const { nick, item } = ev.target.dataset; if (item) hub.marcar(nick, item, ev.target.checked); };
-const salvarNotas = () => { if (notasEm) { clearTimeout(notasEm); notasEm = 0; hub.notas($('notas').value); } };
-$('notas').oninput = () => { clearTimeout(notasEm); notasEm = setTimeout(salvarNotas, 800); };
-$('notas').onblur = salvarNotas;
-$('abrir').onclick = () => { salvarNotas(); hub.painel(!estado.painel); };
-addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel && !document.querySelector('dialog[open]')) { salvarNotas(); hub.painel(false); } });
+document.querySelector('.barra').addEventListener('click', (ev) => { const b = ev.target.closest('[data-gaveta]'); if (b) hub.gaveta(b.dataset.gaveta, b.getBoundingClientRect().left); });
+$('abrir').onclick = () => { hub.painel(!estado.painel); };
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && estado.painel && !document.querySelector('dialog[open]')) { hub.painel(false); } });
 $('com-windows').onchange = (ev) => hub.comWindows(ev.target.checked);
 $('animar').onchange = (ev) => hub.animar(ev.target.checked);
 $('janelinha').onchange = (ev) => hub.janelinha(ev.target.checked);
@@ -265,6 +289,6 @@ $('discord-forma').onsubmit = async (ev) => {
   if (r.erro) $('discord-erro').textContent = r.erro; else $('discord-link').value = '';
 };
 $('discord-desligar').onclick = () => hub.discord('desligar');
-$('janela').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { salvarNotas(); hub.janela(b.dataset.janela); } };
-$('atualizar').onclick = () => { salvarNotas(); hub.atualizar(); };
+$('janela').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { hub.janela(b.dataset.janela); } };
+$('atualizar').onclick = () => { hub.atualizar(); };
 $('porta').addEventListener('animationend', (ev) => { if (ev.target.className === 'baixo') $('porta').remove(); });

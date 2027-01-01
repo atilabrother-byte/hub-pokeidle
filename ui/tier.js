@@ -1,7 +1,7 @@
 // Aba Tier list. "forca" e estimativa; so "vitorias" e "lutas" sao medidas, e a tela diz isso.
 {
   const CORES = { Normal: '#a8a77a', Fogo: '#ee8130', 'Água': '#6390f0', Elétrico: '#f7d02c', Planta: '#7ac74c', Gelo: '#96d9d6', Lutador: '#e0574f', Veneno: '#c06bbd', Terra: '#e2bf65', Voador: '#a98ff3', Psíquico: '#f95587', Inseto: '#a6b91a', Pedra: '#c9b04e', Fantasma: '#9a7fc4', Dragão: '#8f6bff', Sombrio: '#a08672', Aço: '#b7b7ce', Fada: '#e69ac4' };
-  const TIERS = ['S', 'A', 'B', 'C', 'D'], PAGINA = 48;
+  const TIERS = ['S+', 'S', 'A', 'B', 'C', 'D'], classe = (t) => `t${t === 'S+' ? 'SP' : t}`, PAGINA = 48;
   const f = { uso: 'pvp', forma: 'melhor', meus: 'todos', calculo: false, regioes: [], noMapa: '', mapa: false, tipo: '', busca: '' }, abertos = {};
   let lista = null, temHunt = false;
   const NUMERO = () => (f.uso === 'hunt' ? 'a nota de Hunt, de 0 a 100' : 'a força estimada no PvP');
@@ -18,7 +18,8 @@
     if (!p) return null;
     const faixa = faixaDe();
     const forca = faixa ? p.forcaPorFaixa?.[faixa] : p.forca, tier = faixa ? p.tierPorFaixa?.[faixa] : p.tier;
-    return forca == null ? null : { forca, tier };
+    const meta = p.sMais && (!faixa || !p.sMaisPorFaixa || p.sMaisPorFaixa.includes(faixa));
+    return forca == null ? null : { forca, tier: meta ? 'S+' : tier };
   }
 
   function escolher() {
@@ -83,7 +84,7 @@
       const grupo = todos.filter((x) => x.tier === t);
       if (!grupo.length) return '';
       const n = abertos[t] ?? PAGINA;
-      return el('section', { className: `tier t${t}` }, el('h2', { textContent: t, ariaLabel: `Tier ${t}` }), el('div', { className: 'pecas' }, ...grupo.slice(0, n).map(peca), ...(grupo.length > n ? [el('button', { type: 'button', className: 'mais', dados: { mais: t }, textContent: `Mais ${inteiro(grupo.length - n)}` })] : [])));
+      return el('section', { className: `tier ${classe(t)}` }, el('h2', { ariaLabel: `Tier ${t}` }, t, ...(t === 'S+' ? [el('small', { textContent: f.uso === 'hunt' ? 'Recomendado' : 'Meta atual' })] : [])), el('div', { className: 'pecas' }, ...(t === 'S+' && lista.criterioSMais?.[f.uso] ? [el('p', { className: 'criterio' }, ic('tier', 22), lista.criterioSMais[f.uso])] : []), ...grupo.slice(0, n).map(peca), ...(grupo.length > n ? [el('button', { type: 'button', className: 'mais', dados: { mais: t }, textContent: `Mais ${inteiro(grupo.length - n)}` })] : [])));
     }));
     verMapa(todos);
     $('ver-mapa').setAttribute('aria-expanded', String(f.mapa)); $('ver-mapa').lastChild.data = f.mapa ? 'Fechar mapa' : 'Ver mapa';
@@ -106,12 +107,14 @@
     const lugar = el('div', { className: 'pedestal' }, el('div', { className: 'raios' }), el('div', { className: 'sombra' }));
     const contas = Object.keys(Object.fromEntries(estado.contas.filter((c) => c.nick).map((c) => [c.nick, 1]))), donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
     d.replaceChildren(
-      el('button', { type: 'button', className: 'fechar', textContent: '✕', ariaLabel: 'Fechar', onclick: () => d.close() }), lugar,
-      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), el('span', { className: `tier-selo t${v.tier}` }, ic('tier', 18), `Tier ${v.tier}`)),
+      el('button', { type: 'button', className: 'fechar', ariaLabel: 'Fechar', title: 'Fechar', onclick: () => d.close() }, ac('fechar', 16)), lugar,
+      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), el('span', { className: `tier-selo ${classe(v.tier)}` }, ic('tier', 18), `Tier ${v.tier}`)),
         el('p', { className: 'suave', textContent: f.uso === 'hunt' ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [`Força estimada ${virgula(v.forca)}.`, forma.mega ? 'Força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
+        ...((f.uso === 'hunt' ? forma.hunt : forma.pvp)?.sMais ? [el('p', { className: 'por-que tSP' }, el('b', { textContent: 'S+ ' }), (f.uso === 'hunt' ? forma.hunt : forma.pvp).sMais)] : []),
         el('ul', { className: 'lista' }, el('li', {}, el('span', {}, ic('pvp'), 'Passiva de PvP'), el('b', { textContent: (forma.pvp?.passiva ?? p.passivaPvp ?? 'não tem') + (forma.pvp?.pesoPassiva != null ? ` (${forma.pvp.pesoPassiva > 0 ? '+' : ''}${virgula(forma.pvp.pesoPassiva)} na nota)` : '') })),
           ...(f.uso === 'hunt' && alvos.length ? [el('li', {}, el('span', {}, ic('hunt'), uma1 ? `Melhores Hunts em ${uma1}` : 'Melhores Hunts'), el('b', { textContent: juntar(alvos) }))] : []),
           ...(p.capturar ? [el('li', {}, el('span', {}, ic('mapa'), 'Onde capturar'), el('b', { textContent: `${p.capturar}, ${p.regiao}${nivelHunt ? `, nível ${nivelHunt}` : ''}` }))] : []), ...(passos.length ? [el('li', {}, el('span', {}, ic('shiny'), 'Evolui para'), el('b', { textContent: juntar(passos) }))] : [])),
+        el('button', { type: 'button', className: 'forte comparar', onclick: () => { d.close(); escolherPar(forma.nome); } }, ac('comparar', 20), 'Comparar com outro'),
         el('h3', {}, ic('bola'), 'Nas suas contas'), el('div', { className: 'fila', id: 'ficha-contas' }, ...(contas.length ? contas.map((n) => {
           const x = donos.find((y) => y.nick === n);
           return el('button', { type: 'button', className: `dono ${cor(n)}`, ariaPressed: String(!!x), disabled: !!x && !x.mao, title: x && !x.mao ? 'Lido do jogo' : 'Clique para marcar ou desmarcar', onclick: () => { hub.tenho(n, p.nome, !x); setTimeout(() => abrirFicha(nome), 120); } }, el('i'), el('b', { textContent: n }), x ? (x.nivel ? `nível ${inteiro(x.nivel)}${x.nota ? `, nota ${x.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : ''}` : 'marcado por você') : 'não tem');
@@ -121,6 +124,43 @@
     if (!d.open) d.showModal();
     const b = el('button', { type: 'button', className: 'boneco', title: 'Clique', onclick: () => uma(b, 'pula') }, await figuras.andar(forma.nome, 192, 3));
     lugar.append(b);
+    figuras.correr(document.body.classList.contains('vivo'));
+  }
+
+  // Comparar: o primeiro sai da ficha; o segundo e o proximo clique na lista ou no mapa.
+  let primeiro = null;
+  const achar = (nome) => { const p = lista.pokemon.find((x) => x.formas.some((y) => y.nome === nome)); return p && { p, forma: p.formas.find((x) => x.nome === nome) }; };
+  function escolherPar(nome) {
+    primeiro = nome;
+    $('escolhendo').hidden = !nome;
+    document.body.classList.toggle('comparando', !!nome);
+    if (nome) $('escolhendo').replaceChildren(figuras.icone(nome, 44), el('span', {}, 'Agora clique no pokémon para comparar com ', el('b', { textContent: nome }), '.'), el('button', { type: 'button', className: 'link', onclick: () => escolherPar(null) }, ac('fechar', 14), 'Cancelar'));
+  }
+  const abrir = (nome) => { if (!primeiro) return abrirFicha(nome); const a = primeiro; if (a !== nome) { escolherPar(null); return comparar(a, nome); } };
+
+  async function comparar(a, b) {
+    const par = [achar(a), achar(b)], d = $('comparar');
+    if (!par.every(Boolean)) return;
+    const pvp = par.map((x) => x.forma.pvp?.forca ?? x.forma.forca ?? null), hunt = par.map((x) => x.forma.hunt?.forca ?? null), passiva = par.map((x) => x.forma.pvp?.passiva ?? x.p.passivaPvp ?? null);
+    const soma = par.map((x) => STATUS.reduce((t, [k]) => t + (x.forma.base?.[k] ?? 0), 0));
+    const linha = (icone, nome, v, max, escrever = inteiro, zero = 0) => {
+      const ganha = v[0] == null || v[1] == null || v[0] === v[1] ? -1 : v[0] > v[1] ? 0 : 1;
+      const lado = (i) => { const f2 = el('i'); f2.style.setProperty('--p', v[i] == null ? 0 : Math.max(0.03, Math.min(1, (v[i] - zero) / (max - zero)))); return [el('b', { className: ganha === i ? 'ganha' : '', textContent: v[i] == null ? 'sem dado' : escrever(v[i]) }), el('div', { className: `trilho lado${i}${ganha === i ? ' ganha' : ''}` }, f2)]; };
+      const [n0, t0] = lado(0), [n1, t1] = lado(1);
+      return el('li', {}, n0, t0, el('span', {}, ic(icone, 20), nome), t1, n1);
+    };
+    const ficha = (icone, nome, v) => el('li', { className: 'textos' }, el('b', { textContent: v[0] }), el('span', {}, ic(icone, 20), nome), el('b', { textContent: v[1] }));
+    const veredito = (nome, v, empate) => v[0] == null || v[1] == null ? `${nome}: falta dado para comparar.` : Math.abs(v[0] - v[1]) <= empate ? `${nome}: empate.` : `${nome}: ${par[v[0] > v[1] ? 0 : 1].forma.nome} leva vantagem.`;
+    const bonecos = await Promise.all(par.map((x) => figuras.andar(x.forma.nome, 160, 3)));
+    const cabeca = par.map((x, i) => { const t = x.forma.tipos ?? x.p.tipos, c = el('div', { className: 'lutador' }, el('div', { className: 'pedestal' }, el('div', { className: 'raios' }), el('div', { className: 'sombra' }), bonecos[i]), el('h2', { textContent: x.forma.nome }), el('div', { className: 'fila' }, ...t.map(selo))); c.style.setProperty('--c1', CORES[t[0]]); c.style.setProperty('--c2', CORES[t[1] ?? t[0]]); return c; });
+    const contas = par.map((x) => { const n = (estado.posse?.[figuras.chave(x.p.nome)] ?? []).map((y) => y.nick); return n.length ? juntar(n) : 'nenhuma'; });
+    d.replaceChildren(el('button', { type: 'button', className: 'fechar', ariaLabel: 'Fechar', title: 'Fechar', onclick: () => d.close() }, ac('fechar', 16)),
+      el('div', { className: 'ringue' }, cabeca[0], el('strong', { textContent: 'VS' }), cabeca[1]),
+      el('div', { className: 'vereditos' }, el('p', {}, ic('pvp', 22), veredito('PvP', pvp, 2)), el('p', {}, ic('hunt', 22), veredito('Hunt', hunt, 3))),
+      el('ul', { className: 'confronto' }, linha('pvp', 'Força no PvP', pvp, 70, virgula, 30), linha('hunt', 'Nota de Hunt', hunt, 100, virgula), ...STATUS.map(([k, n]) => linha('status', n, par.map((x) => x.forma.base?.[k] ?? 0), 200)), linha('estrela', 'Soma do status', soma, 800),
+        ficha('shiny', 'Passiva de PvP', passiva.map((x) => x ?? 'não tem')), ficha('prova', 'Lutas reais', par.map((x) => (x.p.lutas ? inteiro(x.p.lutas) : 'nenhuma'))), ficha('mapa', 'Onde capturar', par.map((x) => (x.p.capturar ? `${x.p.capturar}, ${x.p.regiao}${x.p.nivelHunt ? `, nível ${inteiro(x.p.nivelHunt)}` : ''}` : x.p.regiao))), ficha('bola', 'Nas suas contas', contas)),
+      el('p', { className: 'suave', textContent: 'Força e nota são estimativas para todos no mesmo nível. Até 2 pontos de diferença no PvP é empate. A nota e o nível do seu exemplar também contam.' }));
+    if (!d.open) d.showModal();
     figuras.correr(document.body.classList.contains('vivo'));
   }
 
@@ -142,7 +182,7 @@
 
   let posseAntes = '';
   desenhos.push((e) => { const agora = JSON.stringify(e.posse ?? {}); if (aba === 'tier' && agora !== posseAntes) { posseAntes = agora; desenharLista(false); } });
-  addEventListener('aba', () => { if (aba === 'tier') preparar(); else if ($('ficha').open) $('ficha').close(); });
+  addEventListener('aba', () => { if (aba === 'tier') preparar(); else { escolherPar(null); for (const d of [$('ficha'), $('comparar')]) if (d.open) d.close(); } });
   addEventListener('figuras', () => { if (aba === 'tier') desenharLista(false); });
   $('filtros').onclick = (ev) => {
     const b = ev.target.closest('button');
@@ -161,13 +201,14 @@
     desenharLista();
   };
   $('f-calculo').onchange = (ev) => { f.calculo = ev.target.checked; desenharLista(); };
-  mapaRegiao.aoClicar(abrirFicha);
+  mapaRegiao.aoClicar(abrir);
   hub.aoLugares(async () => { await mapaRegiao.carregar(); if (aba === 'tier' && lista) verMapa(escolher()); });
   let esperaBusca;
   $('f-busca').oninput = (ev) => { f.busca = ev.target.value; clearTimeout(esperaBusca); esperaBusca = setTimeout(desenharLista, 150); };
   $('tiers').onclick = (ev) => {
     const mais = ev.target.closest('[data-mais]'), b = ev.target.closest('.peca');
-    if (mais) { abertos[mais.dataset.mais] = 999; desenharLista(); } else if (b) abrirFicha(b.dataset.chave);
+    if (mais) { abertos[mais.dataset.mais] = 999; desenharLista(); } else if (b) abrir(b.dataset.chave);
   };
+  $('comparar').onclick = (ev) => { if (ev.target === $('comparar')) $('comparar').close(); };
   $('ficha').onclick = (ev) => { if (ev.target === $('ficha')) $('ficha').close(); };
 }

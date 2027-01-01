@@ -1,8 +1,8 @@
 // Aba Acessos. A senha so chega aqui quando ele pede para mostrar, e some quando a aba trava.
 {
   const tela = $('tela-acessos');
-  const FIGURA = { Copiar: 'pokedex', Copiado: 'estrela', Mostrar: 'lupa', Ocultar: 'noite', Editar: 'notas', 'Adicionar conta': 'treinador', 'Colar meus acessos': 'mochila', 'Travar agora': 'chave', Cancelar: 'corda', 'Esqueci o PIN': 'calculadora' };
-  const rotular = (b, texto) => b.replaceChildren(...(FIGURA[texto] ? [ic(FIGURA[texto], 18)] : []), texto);
+  const FIGURA = { Copiar: 'copiar', Copiado: 'certo', Mostrar: 'olho', Ocultar: 'olho', Editar: 'lapis', 'Adicionar conta': 'mais', 'Colar meus acessos': 'colar', 'Travar agora': 'cadeado', Cancelar: 'fechar', 'Esqueci o PIN': 'falta', 'Remover conta': 'lixo' };
+  const rotular = (b, texto) => b.replaceChildren(...(FIGURA[texto] ? [ac(FIGURA[texto], 16)] : []), texto);
   const botao = (texto, fazer, classe = 'link') => { const b = el('button', { type: 'button', className: classe, onclick: fazer }); rotular(b, texto); return b; };
   const COMO = { email: 'E-mail e senha', google: 'Google, sem senha', outro: 'Outro' };
   let aviso = null;

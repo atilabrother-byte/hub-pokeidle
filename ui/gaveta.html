@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Deck Pokeidle</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src https://pokeidle.io data:">
+<link rel="stylesheet" href="estilo.css"><link rel="stylesheet" href="jogo.css"><link rel="stylesheet" href="gaveta.css"></head><body class="gaveta">
+<section id="calculadora" hidden>
+  <header><h1 data-ic="calculadora" data-px="28">Calculadora</h1><button type="button" class="fechar" data-ac="fechar" aria-label="Fechar" title="Fechar"></button></header>
+  <label for="conta">Escreva como você fala: 1,5 bi, 300 mil, 56 mi * 3</label>
+  <input id="conta" type="text" autocomplete="off" spellcheck="false" placeholder="0">
+  <div class="atalhos" id="atalhos"><button type="button" data-por="mil">mil</button><button type="button" data-por="mi">milhão</button><button type="button" data-por="bi">bilhão</button><button type="button" data-por="tri">trilhão</button><button type="button" data-por="+">+</button><button type="button" data-por="-">−</button><button type="button" data-por="*">×</button><button type="button" data-por="/">÷</button></div>
+  <div class="visor"><output id="inteiro">0</output><p id="extenso"></p><button type="button" class="forte" id="copiar" data-ac="copiar">Copiar sem pontos</button></div>
+  <div class="opcoes" id="modo" role="group" aria-label="O que calcular"><button type="button" data-modo="trocar" aria-pressed="true">Trocar moeda</button><button type="button" data-modo="taxa" aria-pressed="false">Taxa do RMT</button></div>
+  <div id="trocar"><div class="opcoes" id="moeda" role="group" aria-label="Esse valor está em"><button type="button" data-moeda="coins" data-ic="coins">Coins</button><button type="button" data-moeda="gemas" data-ic="gemas">Gemas</button><button type="button" data-moeda="diamantes" data-ic="diamantes">Diamantes</button></div>
+    <dl id="trocas"></dl>
+    <div class="cotacao"><label>1 Gema vale em Coins<input id="c-gema" type="text" autocomplete="off" placeholder="ex.: 2 mi"></label><label>Dólar em R$<input id="c-dolar" type="text" autocomplete="off"></label></div>
+    <ul id="fontes"></ul></div>
+  <div id="taxa" hidden><dl id="taxas"></dl><p class="nota">O Mercado da Comunidade fica com 15% de cada venda.</p></div>
+</section>
+<section id="notas" hidden>
+  <header><h1 data-ic="notas" data-px="28">Bloco de notas</h1><button type="button" class="fechar" data-ac="fechar" aria-label="Fechar" title="Fechar"></button></header>
+  <nav id="paginas" aria-label="Páginas"></nav>
+  <textarea id="texto" spellcheck="false" aria-label="Anotação" placeholder="Plano da semana, metas, o que comprar"></textarea>
+  <footer><p id="nota-estado" role="status"></p><button type="button" class="link" id="apagar" data-ac="lixo">Apagar página</button></footer>
+</section>
+<section id="versoes" hidden>
+  <header><h1 data-ic="/img/novidade-redes.png" data-px="28">Versão do Deck</h1><button type="button" class="fechar" data-ac="fechar" aria-label="Fechar" title="Fechar"></button></header>
+  <div class="visor"><output id="v-atual"></output><p id="v-estado"></p><button type="button" class="forte" id="v-atualizar" data-ac="baixar" hidden>Atualizar agora</button></div>
+  <div id="v-lista"></div>
+</section>
+<script src="base.js"></script><script src="icones.js"></script><script src="conta.js"></script><script src="gaveta.js"></script></body></html>
