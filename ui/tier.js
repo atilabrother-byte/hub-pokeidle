@@ -172,6 +172,16 @@
     return [el('h3', {}, ic('pvp'), 'Quem vence quem'), el('p', { className: 'nota-vence', textContent: `Os mais usados primeiro (${r.onde}). A Pokébola marca quem você já tem. Compara só os tipos: nível, nota e posição também pesam.` }), lado('forte', 'trofeu', 'Forte contra', g.forte), lado('fraco', 'alvo', 'Fraco contra', g.fraco)];
   }
 
+  // Responde na hora se o pokemon e bom ou nao, para PvP e para Hunt.
+  const PALAVRA = { 'S+': 'Excelente', S: 'Excelente', A: 'Muito bom', B: 'Na média', C: 'Abaixo da média', D: 'Fraco' }, nivelDe = (t) => TIERS.length - TIERS.indexOf(t);
+  function vale(forma) {
+    const pvp = ponto(forma, 'pvp'), hunt = ponto(forma, 'hunt'), a = pvp ? nivelDe(pvp.tier) : 0, b = hunt ? nivelDe(hunt.tier) : 0; // 4 = tier A
+    const [cls, frase] = a >= 4 && b >= 4 ? ['sim', 'Vale a pena: é bom no PvP e na Hunt.'] : a >= 4 ? ['sim', 'Vale a pena para o PvP. Para farmar na Hunt há melhores.'] : b >= 4 ? ['sim', 'Vale a pena para farmar na Hunt. Para o PvP há melhores.'] : a === 3 || b === 3 ? ['meio', `Dá para usar ${a === 3 && b === 3 ? 'no PvP e na Hunt' : a === 3 ? 'no PvP' : 'na Hunt'} enquanto não tem um melhor.`] : ['nao', 'Não vale investir: há pokémon melhores para o PvP e para a Hunt.'];
+    const quadro = (icone, nome, v, texto) => el('div', { className: `vale-item ${v ? classe(v.tier) : ''}` }, el('span', {}, ic(icone, 22), nome), el('strong', { textContent: v?.tier ?? '?' }), el('div', {}, el('b', { textContent: v ? PALAVRA[v.tier] : 'Sem dado' }), el('small', { textContent: v ? texto(v) : 'ainda não calculado' })));
+    const itens = [quadro('pvp', 'PvP', pvp, (v) => `vence ${virgula(v.forca)} em cada 100, estimado`), quadro('hunt', 'Hunt', hunt, (v) => `nota ${virgula(v.forca)} de 100, estimada`)];
+    return el('section', { className: `vale ${cls}` }, el('p', {}, ac(cls === 'sim' ? 'certo' : cls === 'nao' ? 'fechar' : 'alerta', 22), frase), el('div', {}, ...(soHunt() ? itens.reverse() : itens)));
+  }
+
   async function abrirFicha(nome) {
     const p = lista.pokemon.find((x) => x.formas.some((y) => y.nome === nome)), forma = p?.formas.find((x) => x.nome === nome);
     if (!p) return;
@@ -184,11 +194,10 @@
     const contas = Object.keys(Object.fromEntries(estado.contas.filter((c) => c.nick).map((c) => [c.nick, 1]))), donos = estado.posse?.[figuras.chave(p.nome)] ?? [];
     d.replaceChildren(
       el('button', { type: 'button', className: 'fechar', ariaLabel: 'Fechar', title: 'Fechar', onclick: () => d.close() }, ac('fechar', 16)), lugar,
-      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), ...seloClasse(forma), el('span', { className: `tier-selo ${classe(v.tier)}` }, ic('tier', 18), `Tier ${v.tier}${hunt ? ' na Hunt' : daFaixa ? ' no geral' : ''}`), ...(daFaixa ? daFaixa.vistos.map(({ r, x }) => el('span', { className: `tier-selo ${classe(x.tier)}` }, emblema(r.liga, 20), `${r.nome}: ${x.tier}`)) : [])),
-        el('p', { className: 'suave', textContent: hunt ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [`Força estimada ${virgula(v.forca)}.`, forma.mega ? 'Força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
+      el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), ...seloClasse(forma), ...(daFaixa ? daFaixa.vistos.map(({ r, x }) => el('span', { className: `tier-selo ${classe(x.tier)}` }, emblema(r.liga, 20), `${r.nome}: ${x.tier}`)) : [])), vale(forma),
+        el('p', { className: 'suave', textContent: hunt ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [forma.mega ? 'A força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
         ...((hunt ? forma.hunt : forma.pvp)?.sMais ? [el('p', { className: 'por-que tSP' }, el('b', { textContent: 'S+ ' }), (hunt ? forma.hunt : forma.pvp).sMais)] : []),
         el('ul', { className: 'lista' }, el('li', {}, el('span', {}, ic('pvp'), 'Passiva de PvP'), el('b', { textContent: (forma.pvp?.passiva ?? p.passivaPvp ?? 'não tem') + (forma.pvp?.pesoPassiva != null ? ` (${forma.pvp.pesoPassiva > 0 ? '+' : ''}${virgula(forma.pvp.pesoPassiva)} na nota)` : '') })),
-          ...(!hunt && forma.hunt ? [el('li', {}, el('span', {}, ic('hunt'), 'Nota de Hunt'), el('b', { textContent: `${virgula(forma.hunt.forca)} de 100, tier ${forma.hunt.sMais ? 'S+' : forma.hunt.tier}` }))] : []),
           ...(hunt && alvos.length ? [el('li', {}, el('span', {}, ic('hunt'), uma1 ? `Melhores Hunts em ${uma1}` : 'Melhores Hunts'), el('b', { textContent: juntar(alvos) }))] : []),
           ...(p.capturar ? [el('li', {}, el('span', {}, ic('mapa'), 'Onde capturar'), el('b', { textContent: `${p.capturar}, ${p.regiao}${nivelHunt ? `, nível ${nivelHunt}` : ''}` }))] : []), ...(passos.length ? [el('li', {}, el('span', {}, ic('shiny'), 'Evolui para'), el('b', { textContent: juntar(passos) }))] : [])),
         el('button', { type: 'button', className: 'forte comparar', onclick: () => { d.close(); escolherPar(forma.nome); } }, ac('comparar', 20), 'Comparar com outro'),
