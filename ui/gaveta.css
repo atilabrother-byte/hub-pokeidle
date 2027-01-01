@@ -12,3 +12,4 @@ html,body.gaveta{background:transparent!important;height:100%;overflow:hidden}.g
 #v-atual{font:700 22px var(--titulo);color:var(--ouro)}#v-estado{color:#fff;font-size:14px}#v-lista{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start}#v-lista article{background:var(--vao);border-radius:6px;padding:10px 14px;box-shadow:inset 0 0 0 2px var(--mad-linha)}#v-lista h3{display:flex;justify-content:space-between;color:#fff;text-transform:none}#v-lista small{color:var(--suave);font-weight:400}#v-lista ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.5}
 
 .gaveta dt small{display:block;width:100%;color:var(--suave);font-size:12px;font-weight:400}.queima dt{flex-wrap:wrap;row-gap:0}.queima .ac,.queima dd:not(:last-child){color:#ffb02e}#taxa h2{font-size:14px;margin:4px 0 0}
+.gaveta dt small{text-transform:none;letter-spacing:0}

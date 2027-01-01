@@ -197,7 +197,7 @@
       el('div', { className: 'dados' }, el('h2', { textContent: forma.nome }), el('div', { className: 'fila' }, ...tipos.map(selo), ...seloClasse(forma), ...(daFaixa ? daFaixa.vistos.map(({ r, x }) => el('span', { className: `tier-selo ${classe(x.tier)}` }, emblema(r.liga, 20), `${r.nome}: ${x.tier}`)) : [])), vale(forma),
         el('p', { className: 'suave', textContent: hunt ? `Nota de Hunt ${virgula(v.forca)} de 100. É só cálculo, sem teste em Hunt real.` : [forma.mega ? 'A força de mega é sempre estimativa.' : p.provado ? `Visto em ${inteiro(p.lutas)} lutas reais.` : 'Só cálculo: poucas lutas reais.', forma.vitorias != null ? `Vence ${virgula(forma.vitorias)}% no Diamante, número oficial do jogo.` : p.vitorias != null && !forma.mega ? `Vence ${virgula(p.vitorias)}% no Diamante, número oficial do jogo.` : ''].join(' ') }),
         ...((hunt ? forma.hunt : forma.pvp)?.sMais ? [el('p', { className: 'por-que tSP' }, el('b', { textContent: 'S+ ' }), (hunt ? forma.hunt : forma.pvp).sMais)] : []),
-        el('ul', { className: 'lista' }, el('li', {}, el('span', {}, ic('pvp'), 'Passiva de PvP'), el('b', { textContent: (forma.pvp?.passiva ?? p.passivaPvp ?? 'não tem') + (forma.pvp?.pesoPassiva != null ? ` (${forma.pvp.pesoPassiva > 0 ? '+' : ''}${virgula(forma.pvp.pesoPassiva)} na nota)` : '') })),
+        el('ul', { className: 'lista' }, el('li', {}, el('span', {}, ic('pvp'), 'Passiva de PvP'), forma.pvp?.passiva ? el('button', { type: 'button', className: 'ver-passiva', title: 'Ver o que essa passiva faz', onclick: () => guiaPassivas(lista, CORES, forma.pvp.passiva) }, forma.pvp.passiva, ac('olho', 16)) : el('b', { textContent: 'não tem' })),
           ...(hunt && alvos.length ? [el('li', {}, el('span', {}, ic('hunt'), uma1 ? `Melhores Hunts em ${uma1}` : 'Melhores Hunts'), el('b', { textContent: juntar(alvos) }))] : []),
           ...(p.capturar ? [el('li', {}, el('span', {}, ic('mapa'), 'Onde capturar'), el('b', { textContent: `${p.capturar}, ${p.regiao}${nivelHunt ? `, nível ${nivelHunt}` : ''}` }))] : []), ...(passos.length ? [el('li', {}, el('span', {}, ic('shiny'), 'Evolui para'), el('b', { textContent: juntar(passos) }))] : [])),
         el('button', { type: 'button', className: 'forte comparar', onclick: () => { d.close(); escolherPar(forma.nome); } }, ac('comparar', 20), 'Comparar com outro'),
@@ -273,6 +273,7 @@
   }
 
   addEventListener('ficha', async (ev) => { mudarAba('tier'); if (!lista) await preparar(); if (lista && aba === 'tier') abrirFicha(ev.detail); });
+  $('abrir-guia').onclick = () => guiaPassivas(lista, CORES);
   let posseAntes = '';
   desenhos.push((e) => { const agora = JSON.stringify(e.posse ?? {}); if (aba === 'tier' && agora !== posseAntes) { posseAntes = agora; desenharLista(false); } });
   addEventListener('aba', () => { if (aba === 'tier') preparar(); else { escolherPar(null); for (const d of [$('ficha'), $('comparar')]) if (d.open) d.close(); } });

@@ -219,7 +219,8 @@ ipcMain.on('tenho', (event, nick, nome, on) => { if (fromPanel(event)) { posse.m
 ipcMain.handle('arte', (event, id) => (fromPanel(event) ? (id == null ? arte.mapa() : id === 'folha' ? arte.pixels(arte.publico()?.folha.url) : arte.boneco(Number(id))) : null));
 ipcMain.handle('lugares', (event) => (fromPanel(event) ? lugares.publico() : null));
 let classes;
-let chance;
+let chance, passivas;
+ipcMain.handle('passivas', (event) => (fromPanel(event) ? (passivas ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'passivas.json'), 'utf8'))) : null));
 ipcMain.handle('chance', (event) => (fromPanel(event) ? (chance ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'chance-time.json'), 'utf8'))) : null));
 ipcMain.handle('tier', (event) => { if (!fromPanel(event) || !lista) return null; classes ??= JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'classes.json'), 'utf8')).classes; return { ...lista, classes }; });
 const salvarPosse = () => { if (!posse.mudou) return; posse.mudou = false; try { gravar('posse.json', JSON.stringify(posse.dados())); } catch { posse.mudou = true; } };

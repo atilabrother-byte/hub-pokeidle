@@ -1,0 +1,168 @@
+{
+ "lido": "2027-01-01",
+ "fonte": "Wiki do PokeIdle, capítulo Passivas do PvP",
+ "lista": [
+  {
+   "nome": "Rocky Helmet",
+   "tipo": "Pedra",
+   "momento": "comeco",
+   "faz": "Devolve 20% do dano para quem bate nele.",
+   "onde": "Nele mesmo, a luta toda. Acaba quando ele cai.",
+   "dica": "Dê a vaga da frente a ele: quanto mais apanha, mais devolve.",
+   "cena": "dono"
+  },
+  {
+   "nome": "Rain Dance",
+   "tipo": "Água",
+   "momento": "comeco",
+   "faz": "Dá 20% mais dano e golpes 10% mais rápidos.",
+   "onde": "Nele e nos aliados sem mega e com soma de status até 500. Continua valendo mesmo se ele cair.",
+   "dica": "Duas Rain Dance no time valem como uma. Leve só uma.",
+   "cena": "time"
+  },
+  {
+   "nome": "Swarm",
+   "tipo": "Inseto",
+   "momento": "comeco",
+   "faz": "Dá 35% mais dano a ele. Cada outro Inseto do time soma 5%, até 50%.",
+   "onde": "Só nele, a luta toda. Acaba quando ele cai.",
+   "dica": "Soma com a Rain Dance de um aliado.",
+   "cena": "dono"
+  },
+  {
+   "nome": "Intimidate",
+   "tipo": "Dragão",
+   "momento": "comeco",
+   "faz": "O time inteiro toma 10% menos dano.",
+   "onde": "No time todo, a luta toda, mesmo se ele cair.",
+   "dica": "Só liga se ele for o único Dragão do time, contando as megas.",
+   "cena": "time"
+  },
+  {
+   "nome": "Iron Defense",
+   "tipo": "Aço",
+   "momento": "comeco",
+   "faz": "Dá 35% mais defesa contra golpe físico e especial.",
+   "onde": "Só nele, a luta toda. Acaba quando ele cai.",
+   "dica": "Compensa o Rock Smash do inimigo.",
+   "cena": "dono"
+  },
+  {
+   "nome": "Burn",
+   "tipo": "Fogo",
+   "momento": "ciclo",
+   "faz": "Queima: o inimigo perde 4% da vida por segundo, 20% no total.",
+   "onde": "No inimigo da vez, por 5 segundos.",
+   "dica": "Pega até em pokémon de Fogo. Dois Burn no mesmo alvo não somam.",
+   "cena": "dano"
+  },
+  {
+   "nome": "Poison",
+   "tipo": "Veneno",
+   "momento": "ciclo",
+   "faz": "Envenena: o inimigo perde 1,5% da vida por segundo, 18% no total.",
+   "onde": "No inimigo mais longe que ainda não tem veneno, por 12 segundos.",
+   "dica": "Com dois no time, cada um envenena um inimigo diferente.",
+   "cena": "dano"
+  },
+  {
+   "nome": "Freeze",
+   "tipo": "Gelo",
+   "momento": "ciclo",
+   "faz": "Congela: o inimigo não ataca nem anda e toma 20% mais dano.",
+   "onde": "No inimigo da vez, por 2,5 segundos.",
+   "dica": "O dano extra não vale para o Z-Move.",
+   "cena": "trava"
+  },
+  {
+   "nome": "Paralyze",
+   "tipo": "Elétrico",
+   "momento": "ciclo",
+   "faz": "Atrasa os golpes do inimigo e faz 1 em cada 4 ataques falhar.",
+   "onde": "No inimigo da vez, por 12 segundos.",
+   "dica": "Pega até em pokémon de Terra. Dois não somam.",
+   "cena": "trava"
+  },
+  {
+   "nome": "Leech Seed",
+   "tipo": "Planta",
+   "momento": "ciclo",
+   "faz": "Suga 1,5% da vida do inimigo por segundo e cura quem plantou.",
+   "onde": "No inimigo mais longe que ainda não tem semente, por 10 segundos.",
+   "dica": "Cada semente cura no máximo 15% da vida dele.",
+   "cena": "suga"
+  },
+  {
+   "nome": "Dig",
+   "tipo": "Terra",
+   "momento": "ciclo",
+   "faz": "Ele se enterra e escapa do próximo golpe forte, de 600 de poder.",
+   "onde": "Nele mesmo, até escapar de um golpe.",
+   "dica": "O Z-Move e os golpes mais fracos acertam mesmo assim.",
+   "cena": "cava"
+  },
+  {
+   "nome": "Confusion",
+   "tipo": "Psíquico",
+   "momento": "ciclo",
+   "faz": "O próximo golpe do inimigo acerta um aliado dele.",
+   "onde": "No inimigo da vez. Sozinho, ele acerta a si mesmo.",
+   "dica": "O Z-Move não gasta a confusão.",
+   "cena": "trava"
+  },
+  {
+   "nome": "Fear",
+   "tipo": "Fantasma",
+   "momento": "ciclo",
+   "faz": "Assusta: o inimigo recua e fica sem atacar.",
+   "onde": "No inimigo da vez, por 4 segundos.",
+   "dica": "Mesmo encostado na parede, ele fica sem atacar.",
+   "cena": "empurra"
+  },
+  {
+   "nome": "Rock Smash",
+   "tipo": "Lutador",
+   "momento": "ciclo",
+   "faz": "O inimigo perde 20% das duas defesas.",
+   "onde": "No inimigo da vez, por 15 segundos. O time todo aproveita.",
+   "dica": "Dois no mesmo alvo não somam.",
+   "cena": "trava"
+  },
+  {
+   "nome": "Whirlwind",
+   "tipo": "Voador",
+   "momento": "ciclo",
+   "faz": "Empurra o inimigo para o fundo e tira 15% da vida dele.",
+   "onde": "No inimigo da vez, na hora.",
+   "dica": "O dano sai mesmo se não houver espaço para empurrar.",
+   "cena": "empurra"
+  },
+  {
+   "nome": "Assurance",
+   "tipo": "Sombrio",
+   "momento": "ciclo",
+   "faz": "Tira 25% da vida do inimigo, e mais ainda se ele já estiver ferido.",
+   "onde": "No inimigo da vez, na hora.",
+   "dica": "Com o inimigo na metade da vida, tira 37,5%.",
+   "cena": "dano"
+  },
+  {
+   "nome": "Charm",
+   "tipo": "Fada",
+   "momento": "ciclo",
+   "faz": "Puxa o inimigo mais longe para a frente e tira 10% da vida dele.",
+   "onde": "No inimigo mais longe, na hora.",
+   "dica": "Serve para trazer quem ataca de longe para perto do seu time.",
+   "cena": "puxa"
+  },
+  {
+   "nome": "Recover",
+   "tipo": "Normal",
+   "momento": "cura",
+   "faz": "Cura 20% da vida do mais ferido do time.",
+   "onde": "Em quem tem soma de status até 500 e não tem mega.",
+   "dica": "Ele precisa estar vivo. Dois no time curam duas vezes.",
+   "cena": "cura"
+  }
+ ]
+}
