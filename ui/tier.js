@@ -36,6 +36,27 @@
   // Varias faixas tem o mesmo emblema no jogo (da posicao 500 em diante e tudo Diamante), entao o numero da faixa vai junto.
   const numFaixa = (r) => { const n = Number(r.nome.match(/^Top .*?([\d.]+)$/)?.[1].replace(/\./g, '')); return n ? (n >= 1000 ? `${n / 1000} mil` : String(n)) : ''; };
   const emblemaFaixa = (r, px) => el('span', { className: 'emb' }, emblema(r.liga, px), ...(numFaixa(r) ? [el('b', { textContent: numFaixa(r) })] : []));
+  // Compara a equipe da conta com mais pontos com o que se ve na faixa. Mediana com mediana.
+  const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+  function meuTime() {
+    const nick = [...(estado.pvp ?? [])].sort((a, b) => b.pr - a.pr)[0]?.nick, conta = estado.contas.find((c) => c.nick === nick) ?? estado.contas.find((c) => c.time?.length);
+    const soltos = new Map(lista.pokemon.flatMap((p) => p.formas.map((forma) => [figuras.chave(forma.nome), { p, forma }])));
+    const time = (conta?.time ?? []).map((t) => ({ nivel: t.nivel, ...soltos.get(figuras.chave(t.nome).replace(/^shiny /, '')) })).filter((t) => t.forma);
+    return time.length ? { nick: conta.nick, time } : null;
+  }
+  function contraMim(rec) {
+    const meu = rec.tipos?.length ? meuTime() : null;
+    if (!meu) return '';
+    const { time } = meu, n = time.length, niveis = time.map((t) => t.nivel).filter(Boolean), nivel = niveis.length ? Math.round(mediana(niveis)) : null, fatia = (f2) => Math.round(time.filter(f2).length / n * 100);
+    const meusTipos = new Set(time.flatMap((t) => t.forma.tipos ?? t.p.tipos)), rivaisDaFaixa = Object.entries(rec.pokemon).sort((a, b) => (b[1].uso ?? 0) - (a[1].uso ?? 0)).slice(0, 20).map(([nome, x]) => { const a = achar(nome); return a && { nome, uso: x.uso ?? 0, tipos: a.forma.tipos ?? a.p.tipos }; }).filter(Boolean);
+    const cobre = Math.round(analisar(time.map((t) => ({ nome: t.forma.nome, tipos: t.forma.tipos ?? t.p.tipos })), rivaisDaFaixa).cobre * 100);
+    const linha = (icone, nome, a, b, bom) => el('li', { className: bom == null ? '' : bom ? 'bom' : 'ruim' }, el('span', {}, ic(icone, 20), nome), el('b', { textContent: a }), el('b', { textContent: b }));
+    const forcaNivel = rec.nivelTipico && nivel ? Math.round((nivel / rec.nivelTipico) ** 0.45 * 100) : null;
+    const falta = [forcaNivel != null && (forcaNivel < 90 ? `Falta nível: no PvP, o nível do seu time vale cerca de ${forcaNivel}% do nível desta faixa.` : 'O nível do seu time está no ponto desta faixa.'), cobre < 50 ? `Falta time: pelos tipos, ele responde a só ${cobre}% dos mais usados daqui.` : `Pelos tipos, ele responde a ${cobre}% dos mais usados daqui.`, rec.megas >= 50 && fatia((t) => t.forma.mega) < 50 ? 'Aqui quase todos usam mega.' : ''].filter(Boolean).join(' ');
+    return el('div', { className: 'contra-mim' }, el('h3', {}, ic('pvp', 20), `O time de ${meu.nick} contra esta faixa`), el('p', { textContent: falta }),
+      el('ul', {}, el('li', { className: 'cab' }, el('span'), el('b', { textContent: 'Seu time' }), el('b', { textContent: 'Faixa' })), ...(rec.nivelTipico && nivel ? [linha('xp', 'Nível típico', inteiro(nivel), `cerca de ${inteiro(rec.nivelTipico)}`, forcaNivel >= 90)] : []), linha('mega', 'Mega', `${fatia((t) => t.forma.mega)}%`, `${inteiro(rec.megas ?? 0)}%`), ...(rec.passivas != null ? [linha('shiny', 'Com Passiva de PvP', `${fatia((t) => t.forma.pvp?.passiva ?? (!t.forma.mega && t.p.passivaPvp))}%`, `${inteiro(rec.passivas)}%`)] : [])),
+      el('div', { className: 'fila' }, el('small', { textContent: 'Tipos mais comuns aqui:' }), ...rec.tipos.slice(0, 7).map((t) => { const s = selo(t.tipo); s.append(` ${inteiro(t.uso)}%`); if (meusTipos.has(t.tipo)) { s.classList.add('meu-tipo'); s.title = 'Seu time tem este tipo'; } return s; })));
+  }
   const pct = (v) => (v == null ? 'sem dado' : `${virgula(v)}%`);
   const classeForma = (x) => classeDe(x.nome, x.base, lista.classes), classeInfo = (x) => CLASSES.find(([n]) => n === classeForma(x));
   const seloClasse = (x) => { const c = classeInfo(x); return c ? [el('span', { className: 'selo-classe', title: `${c[1]}: ${c[3]} no PvP` }, el('i', { textContent: c[2] }), c[1])] : []; };
@@ -111,7 +132,7 @@
     const ou = (a) => (a.length < 2 ? a[0] : `${a.slice(0, -1).join(', ')} ou ${a.at(-1)}`), mostra = osDois() ? 'Com PvP e Hunt marcados, vale o tier mais baixo dos dois: em cima fica quem é bom nos dois' : recs.length ? 'O número é em quantos times, de cada 100, ele aparece' : soHunt() ? 'O número é a nota de Hunt, de 0 a 100' : 'O número é a força estimada no PvP';
     const onde = soOutland() && soHunt() ? 'para farmar na Outland' : soOutland() ? 'da Outland' : f.regioes.length ? `de ${juntar(f.regioes)}` : 'de todas as regiões';
     $('tier-resumo').textContent = todos.length ? `${inteiro(todos.length)} pokémon ${onde}${f.tipo.length ? `, do tipo ${ou(f.tipo)}` : ''}${f.classe.length ? `, da classe ${ou(f.classe.map((c) => CLASSES[c - 1][1]))}` : ''}${recs.length ? `, na faixa ${ou(recs.map((r) => r.nome))}` : ''}. ${mostra}.` : 'Nenhum pokémon com esses filtros.';
-    const sobre = (rec) => el('section', { className: 'cartao', className: 'cartao recorte-sobre' }, emblemaFaixa(rec, 60), el('div', {}, el('h2', { textContent: `Meta: ${rec.nome}` }), el('p', { textContent: [rec.criterio, rec.times >= 1e6 ? `São cerca de ${virgula(rec.times / 1e6)} milhões de times.` : '', `Dados de ${data(rec.atualizado ?? lista.atualizado)}.`].filter(Boolean).join(' ') }), el('p', {}, el('b', { textContent: [rec.megas != null && `${inteiro(rec.megas)}% dos pokémon usados são mega`, rec.shiny != null && `${inteiro(rec.shiny)}% são shiny`, rec.vitoriaMedia != null && `média de vitórias ${pct(rec.vitoriaMedia)}`].filter(Boolean).join(' · ') })), ...(rec.amostraPequena || todos.some((x) => x.pvp?.vistos?.some((v) => v.r === rec && v.x.pouco)) ? [el('p', { className: 'com-ic alerta' }, ac('alerta', 18), rec.amostraPequena ? `Amostra pequena: ${inteiro(rec.times)} jogadores. Use como pista. O * marca quem tem poucas lutas.` : 'O * marca pokémon com poucas lutas nesta faixa.')] : [])));
+    const sobre = (rec) => el('section', { className: 'cartao', className: 'cartao recorte-sobre' }, emblemaFaixa(rec, 60), el('div', {}, el('h2', { textContent: `Meta: ${rec.nome}` }), el('p', { textContent: [rec.criterio, rec.times >= 1e6 ? `São cerca de ${virgula(rec.times / 1e6)} milhões de times.` : '', `Dados de ${data(rec.atualizado ?? lista.atualizado)}.`].filter(Boolean).join(' ') }), el('p', {}, el('b', { textContent: [rec.megas != null && `${inteiro(rec.megas)}% dos pokémon usados são mega`, rec.shiny != null && `${inteiro(rec.shiny)}% são shiny`, rec.vitoriaMedia != null && `média de vitórias ${pct(rec.vitoriaMedia)}`].filter(Boolean).join(' · ') })), contraMim(rec), ...(rec.amostraPequena || todos.some((x) => x.pvp?.vistos?.some((v) => v.r === rec && v.x.pouco)) ? [el('p', { className: 'com-ic alerta' }, ac('alerta', 18), rec.amostraPequena ? `Amostra pequena: ${inteiro(rec.times)} jogadores. Use como pista. O * marca quem tem poucas lutas.` : 'O * marca pokémon com poucas lutas nesta faixa.')] : [])));
     $('tiers').replaceChildren(...recs.map(sobre), ...TIERS.map((t) => {
       const grupo = todos.filter((x) => x.tier === t);
       if (!grupo.length) return '';
@@ -126,6 +147,30 @@
   const STATUS = [['hp', 'HP'], ['atk', 'Ataque'], ['def', 'Defesa'], ['spa', 'Ataque Esp.'], ['spd', 'Defesa Esp.'], ['spe', 'Velocidade']];
   const barra = (nome, v, max, texto) => { const i = el('i'); i.style.setProperty('--p', Math.max(0, Math.min(1, v / max))); return el('li', {}, el('span', { textContent: nome }), el('div', { className: 'trilho' }, i), el('b', { textContent: texto ?? inteiro(v) })); };
   const selo = (t) => { const n = el('span', { className: 'tipo' }, icTipo(t), t); n.style.setProperty('--c1', CORES[t]); return n; };
+
+  // Rivais do ranking: das faixas marcadas; sem marca, da Liga Diamante, que e a maior amostra.
+  function rivais() {
+    const recs = recortes(), fontes = recs.length ? recs : (lista.recortes ?? []).filter((r) => r.id === 'diamante'), uso = new Map();
+    for (const r of fontes) for (const [n, x] of Object.entries(r.pokemon)) uso.set(n, Math.max(uso.get(n) ?? 0, x.uso ?? 0));
+    if (!fontes.length) for (const m of lista.meta ?? []) uso.set(m.nome, m.uso);
+    return { onde: fontes.length ? juntar(fontes.map((r) => r.nome)) : 'ranqueado', lista: [...uso].map(([n, u]) => { const a = achar(n); return a && u > 0 && { nome: n, uso: u, tipos: a.forma.tipos ?? a.p.tipos, tenho: !a.forma.mega && !!estado.posse?.[figuras.chave(a.p.nome)]?.length }; }).filter(Boolean).sort((a, b) => b.uso - a.uso) };
+  }
+  function quemVence(tipos) {
+    const r = rivais(), g = confronto(tipos, r.lista), POR_VEZ = 6;
+    const grupo = ([titulo, vezes, quem]) => {
+      if (!quem.length) return '';
+      const caixa = el('div', { className: 'rivais' }), mais = el('button', { type: 'button', className: 'limpar' });
+      let n = 0;
+      const abrirMais = () => {
+        caixa.append(...quem.slice(n, n += n ? 30 : POR_VEZ).map((x) => el('button', { type: 'button', className: `rival${x.tenho ? ' tenho' : ''}`, title: `${x.nome}: ${x.tipos.join(' e ')}${x.tenho ? '. Você já tem' : ''}`, onclick: () => abrirFicha(x.nome) }, figuras.icone(x.nome, 36), el('span', {}, el('b', { textContent: x.nome }), el('small', { textContent: x.uso < 0.1 ? 'menos de 0,1%' : pct(x.uso) })), ...(x.tenho ? [ic('bola', 16)] : []))));
+        mais.hidden = n >= quem.length; mais.textContent = `Ver mais ${inteiro(Math.min(30, quem.length - n))}`;
+      };
+      mais.onclick = abrirMais; abrirMais();
+      return el('section', {}, el('header', {}, el('b', { textContent: titulo }), el('span', { className: 'vezes', textContent: vezes }), mais), caixa);
+    };
+    const lado = (cls, icone, titulo, grupos) => el('div', { className: `vence-${cls}` }, el('h4', {}, ic(icone, 20), titulo), ...(grupos.some((x) => x[2].length) ? grupos.map(grupo) : [el('p', { className: 'suave', textContent: 'Ninguém do ranking, olhando só os tipos.' })]));
+    return [el('h3', {}, ic('pvp'), 'Quem vence quem'), el('p', { className: 'nota-vence', textContent: `Os mais usados primeiro (${r.onde}). A Pokébola marca quem você já tem. Compara só os tipos: nível, nota e posição também pesam.` }), lado('forte', 'trofeu', 'Forte contra', g.forte), lado('fraco', 'alvo', 'Fraco contra', g.fraco)];
+  }
 
   async function abrirFicha(nome) {
     const p = lista.pokemon.find((x) => x.formas.some((y) => y.nome === nome)), forma = p?.formas.find((x) => x.nome === nome);
@@ -151,10 +196,12 @@
           const x = donos.find((y) => y.nick === n);
           return el('button', { type: 'button', className: `dono ${cor(n)}`, ariaPressed: String(!!x), disabled: !!x && !x.mao, title: x && !x.mao ? 'Lido do jogo' : 'Clique para marcar ou desmarcar', onclick: () => { hub.tenho(n, p.nome, !x); setTimeout(() => abrirFicha(nome), 120); } }, el('i'), el('b', { textContent: n }), x ? (x.nivel ? `nível ${inteiro(x.nivel)}${x.nota ? `, nota ${x.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : ''}` : 'marcado por você') : 'não tem');
         }) : [el('p', { className: 'suave', textContent: 'As contas aparecem quando estiverem abertas.' })])),
+        ...(hunt ? [] : quemVence(tipos)),
         ...(!hunt && lista.recortes?.length ? [el('h3', {}, ic('pvp'), 'No meta, por faixa do ranking'), el('ul', { className: 'por-faixa' }, ...lista.recortes.map((r) => { const x = r.pokemon[nome]; return el('li', {}, emblemaFaixa(r, 32), el('b', { textContent: r.nome }), ...(x ? [el('span', { textContent: `em ${pct(x.uso)} dos times` }), el('span', { textContent: x.vitorias == null ? 'vitórias: sem dado' : `vence ${pct(x.vitorias)}${x.pouco ? ' *' : ''}` }), el('strong', { className: classe(x.tier), textContent: x.tier })] : [el('span', { className: 'suave', textContent: 'não apareceu' })])); }))] : []),
         el('h3', {}, ic('status'), 'Status base'), el('ul', { className: 'barras' }, ...STATUS.map(([k, n]) => barra(n, forma.base?.[k] ?? 0, 200))),
         ...(Object.keys(faixas).length ? [el('h3', {}, ic('mapa'), hunt ? 'Nota de Hunt por região' : 'Força por região'), el('ul', { className: 'barras' }, ...lista.regioes.filter((r) => faixas[r.nome] != null).map((r) => barra(`Até ${r.nome}`, hunt ? faixas[r.nome] : faixas[r.nome] - 30, hunt ? 100 : 40, virgula(faixas[r.nome]))))] : [])));
     if (!d.open) d.showModal();
+    d.scrollTop = 0;
     const b = el('button', { type: 'button', className: 'boneco', title: 'Clique', onclick: () => uma(b, 'pula') }, await figuras.andar(forma.nome, 192, 3));
     lugar.append(b);
     figuras.correr(document.body.classList.contains('vivo'));
@@ -216,6 +263,7 @@
     desenharLista(false);
   }
 
+  addEventListener('ficha', async (ev) => { mudarAba('tier'); if (!lista) await preparar(); if (lista && aba === 'tier') abrirFicha(ev.detail); });
   let posseAntes = '';
   desenhos.push((e) => { const agora = JSON.stringify(e.posse ?? {}); if (aba === 'tier' && agora !== posseAntes) { posseAntes = agora; desenharLista(false); } });
   addEventListener('aba', () => { if (aba === 'tier') preparar(); else { escolherPar(null); for (const d of [$('ficha'), $('comparar')]) if (d.open) d.close(); } });

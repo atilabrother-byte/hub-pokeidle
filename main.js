@@ -14,6 +14,7 @@ const { Precos } = require('./precos');
 const { Cotacoes } = require('./cotacoes');
 const { Anotacoes } = require('./anotacoes');
 const { Festa } = require('./festa');
+const { Desempenho } = require('./desempenho');
 const { trocarIcones } = require('./atalho');
 const { agenda } = require('./agenda');
 const { Consumo, Diario } = require('./diario');
@@ -131,6 +132,9 @@ ipcMain.handle('cotacoes', async (event, qual, n) => {
   return { ...cotacoes.dados(), mercado: precos.coinsPorGema() };
 });
 ipcMain.handle('copiar', async (event, texto) => { if (!daGaveta(event) || !/^\d{1,16}([.,]\d{1,2})?$/.test(texto)) return false; await clipboard.writeText(texto); return true; });
+// So para as contas abertas no Deck.
+let desempenho;
+ipcMain.handle('desempenho', (event, nick) => (fromPanel(event) && contas.some((c) => c.nick && c.nick === nick) ? (desempenho ??= new Desempenho(buscarJson)).ver(nick) : null));
 ipcMain.handle('precos', (event) => (fromPanel(event) ? { itens: precos.publico(), gema: precos.coinsPorGema() } : null));
 
 // Uma comemoracao por vez. Com a janela escondida, a aba Acessos aberta ou as animacoes desligadas, nao aparece.

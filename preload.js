@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('hub', {
   animar: (on) => ipcRenderer.send('animar', on),
   arte: (id) => ipcRenderer.invoke('arte', id),
   lugares: () => ipcRenderer.invoke('lugares'),
+  desempenho: (nick) => ipcRenderer.invoke('desempenho', nick),
   tier: () => ipcRenderer.invoke('tier'),
   tenho: (nick, nome, on) => ipcRenderer.send('tenho', nick, nome, on),
   palco: (qual, area) => ipcRenderer.send('palco', qual, area),

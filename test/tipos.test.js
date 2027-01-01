@@ -19,3 +19,9 @@ test('classe: a escolhida pelo jogo vale mais que a conta dos status', () => {
   assert.equal(classeDe('Lapras', b(130, 85, 85), def), 2); assert.equal(classeDe('Jynx', b(65, 50, 115), def), 3); assert.equal(classeDe('Blastoise', b(79, 83, 85), def), 2);
   assert.equal(classeDe('Rampardos', b(97, 165, 65), def), 1); assert.equal(classeDe('X', b(60, 60, 110), def), 4); assert.equal(classeDe('X', null, def), null);
 });
+test('confronto: cada rival cai nos grupos certos', () => {
+  const { confronto } = require('../ui/tipos'), r = (nome, ...tipos) => ({ nome, tipos }), n = (g) => g.map((x) => x[2].map((y) => y.nome).join());
+  const g = confronto(['Água', 'Terra'], [r('Charizard', 'Fogo', 'Voador'), r('Venusaur', 'Planta', 'Veneno'), r('Raichu', 'Elétrico'), r('Golem', 'Pedra', 'Terra')]);
+  assert.deepEqual(n(g.forte), ['Golem', 'Charizard,Raichu', 'Raichu', '']);
+  assert.deepEqual(n(g.fraco), ['Venusaur', '', '', '']);
+});

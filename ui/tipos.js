@@ -32,6 +32,13 @@ function analisar(equipe, meta = []) {
   const total = duelos.reduce((t, d) => t + d.uso, 0);
   return { por, fracos, fortes, buracos, sobras, repetidos, duelos, cobre: total ? duelos.reduce((t, d) => t + d.uso * d.nota / 2, 0) / total : 0 };
 }
+// Quem vence quem, so pelos tipos. Cada rival entra em todos os grupos que servem; a ordem e a dos rivais recebidos.
+function confronto(meus, rivais) {
+  const g = { forte: [['Bate quádruplo', '×4', []], ['Bate dobrado', '×2', []], ['Não sofre os golpes dele', '×0', []], ['Aguenta os golpes dele', '×0,5 ou menos', []]], fraco: [['Leva quádruplo', '×4', []], ['Leva dobrado', '×2', []], ['Não consegue ferir', '×0', []], ['Bate pela metade', '×0,5 ou menos', []]] };
+  const por = (lista, ataque, defesa, r) => { if (ataque >= 4) lista[0][2].push(r); else if (ataque >= 2) lista[1][2].push(r); if (defesa === 0) lista[2][2].push(r); else if (defesa < 1) lista[3][2].push(r); };
+  for (const r of rivais) { const bate = melhorGolpe(meus, r.tipos), leva = melhorGolpe(r.tipos, meus); por(g.forte, bate, leva, r); por(g.fraco, leva, bate, r); }
+  return g;
+}
 // So tipagem: quanto a equipe responde ao meta, menos as fraquezas empilhadas e os buracos.
 function notaDaEquipe(equipe, meta) {
   const a = analisar(equipe, meta);
@@ -57,4 +64,4 @@ function classeDe(nome, base, definidas) {
   const folga = base.spa - Math.max(base.atk, base.hp);
   return folga <= 0 ? 1 : folga < 25 ? 2 : folga < 50 ? 3 : 4;
 }
-if (typeof module !== 'undefined') module.exports = { TIPOS, ATAQUE, contra, melhorGolpe, analisar, sugerir, notaDaEquipe, CLASSES, classeDe };
+if (typeof module !== 'undefined') module.exports = { TIPOS, ATAQUE, contra, melhorGolpe, analisar, sugerir, notaDaEquipe, confronto, CLASSES, classeDe };

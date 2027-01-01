@@ -203,7 +203,7 @@ function desenhar(e) {
   const contas = ordenar(e.contas), jogando = contas.filter(bem);
   $('painel').hidden = !e.painel;
   document.querySelector('.barra nav').hidden = !e.painel;
-  $('fichas').hidden = e.painel;
+  $('fichas').hidden = e.painel; $('pontos').hidden = !e.painel; // com o jogo aberto a barra mostra so as contas
   $('abrir').setAttribute('aria-expanded', String(e.painel));
   $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
