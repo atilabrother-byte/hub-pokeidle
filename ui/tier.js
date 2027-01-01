@@ -107,7 +107,7 @@
   }
 
   async function preparar() {
-    lista ??= await hub.tier();
+    lista = (await hub.tier()) ?? lista;
     if (!lista) return;
     temHunt = lista.pokemon.some((p) => p.formas.some((x) => x.hunt));
     document.querySelector('[data-uso="hunt"]').hidden = !temHunt;
