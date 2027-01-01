@@ -1,7 +1,9 @@
 // Aba Acessos. A senha so chega aqui quando ele pede para mostrar, e some quando a aba trava.
 {
   const tela = $('tela-acessos');
-  const botao = (texto, fazer, classe = 'link') => el('button', { type: 'button', className: classe, textContent: texto, onclick: fazer });
+  const FIGURA = { Copiar: 'pokedex', Copiado: 'estrela', Mostrar: 'lupa', Ocultar: 'noite', Editar: 'notas', 'Adicionar conta': 'treinador', 'Colar meus acessos': 'mochila', 'Travar agora': 'chave', Cancelar: 'corda', 'Esqueci o PIN': 'calculadora' };
+  const rotular = (b, texto) => b.replaceChildren(...(FIGURA[texto] ? [ic(FIGURA[texto], 18)] : []), texto);
+  const botao = (texto, fazer, classe = 'link') => { const b = el('button', { type: 'button', className: classe, onclick: fazer }); rotular(b, texto); return b; };
   const COMO = { email: 'E-mail e senha', google: 'Google, sem senha', outro: 'Outro' };
   let aviso = null;
 
@@ -39,8 +41,8 @@
 
   async function copiar(b, dado) {
     if (!await pedir('copiar', dado)) return;
-    b.textContent = 'Copiado';
-    setTimeout(() => { b.textContent = 'Copiar'; }, 1500);
+    rotular(b, 'Copiado');
+    setTimeout(() => { rotular(b, 'Copiar'); }, 1500);
   }
 
   function acesso(c) {
@@ -54,9 +56,9 @@
     if (c.temSenha) {
       const valor = el('span', { className: 'valor', textContent: '••••••••' });
       const ver = botao('Mostrar', async () => {
-        if (ver.textContent === 'Ocultar') { valor.textContent = '••••••••'; ver.textContent = 'Mostrar'; return; }
+        if (ver.textContent === 'Ocultar') { valor.textContent = '••••••••'; rotular(ver, 'Mostrar'); return; }
         const r = await pedir('mostrar', c.id);
-        if (r) { valor.textContent = r.senha; ver.textContent = 'Ocultar'; }
+        if (r) { valor.textContent = r.senha; rotular(ver, 'Ocultar'); }
       });
       n.append(linha('Senha', valor, ver, copia('senha')));
     }

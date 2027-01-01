@@ -20,6 +20,18 @@ function medidor(c) {
     svg('text', { x: 56, y: 57, class: nivel.length > 5 ? 'n5' : nivel.length > 3 ? 'n4' : '' }, nivel));
 }
 
+// O treinador com a roupa que esta usando no jogo. Sem ele, fica a Pokebola.
+function retrato(c) {
+  const q = c.boneco?.[0];
+  return el('div', { className: 'retrato', title: `Treinador ${nomeDe(c)}` }, q ? el('img', { src: q, alt: '', draggable: false, dados: { boneco: nomeDe(c) } }) : ic('bola', 44));
+}
+let passo = 0;
+setInterval(() => {
+  if (!document.body.classList.contains('vivo') || aba !== 'inicio') return;
+  passo++;
+  for (const n of document.querySelectorAll('[data-boneco]')) { const q = estado.contas.find((c) => nomeDe(c) === n.dataset.boneco)?.boneco; if (q?.length > 1) n.src = q[passo % q.length]; }
+}, 220);
+
 function bonusDe(c) {
   const partes = [];
   if (c.vip) partes.push(c.vipAte ? `VIP por ${tempo(c.vipAte - Date.now())}` : 'VIP ativo');
@@ -30,7 +42,7 @@ function bonusDe(c) {
 
 const falta = (m) => (m.tempo ? `cerca de ${tempo(m.tempo)}` : 'medindo');
 const numero = (nome, valor, icone, classe = '') => el('div', {}, el('dt', {}, ic(icone, 18), nome), el('dd', { textContent: valor, className: classe }));
-const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, textContent: c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível', title: 'Clique para escolher outro nível' });
+const botaoMeta = (c) => el('button', { type: 'button', className: 'meta', dados: { meta: c.nick }, title: 'Clique para escolher outro nível' }, ic('alvo', 18), c.meta ? `Até o nível ${inteiro(c.meta.meta)}` : 'Escolher meta de nível');
 
 function cartao(c, i) {
   const grande = i === 0;
@@ -38,11 +50,12 @@ function cartao(c, i) {
   n.style.setProperty('--i', i);
   if (grande) n.style.setProperty('--n', Math.max(1, estado.contas.length - 1));
   if (!bem(c)) n.append(el('p', { className: 'motivo', textContent: `Parada: ${(c.situacao || 'fora do jogo').toLowerCase()}` }));
-  if (grande) n.append(svg('svg', { class: 'marca', viewBox: '0 0 32 32', 'aria-hidden': 'true' }, svg('use', { href: '#bola' })));
-  n.append(el('div', { className: 'cabeca' }, medidor(c), el('div', {}, el('h2', { textContent: nomeDe(c) }), c.jogando ? el('p', { className: 'suave onde' }, ic('mapa', 16), c.hunt || c.situacao) : '')));
+  n.append(el('div', { className: 'cabeca' }, retrato(c), el('div', {}, el('h2', { textContent: nomeDe(c) }), c.jogando ? el('p', { className: 'suave onde' }, ic('mapa', 16), c.hunt || c.situacao) : ''), medidor(c)));
   if (!c.jogando) return n;
   const pocao = c.estoque?.find((e) => e.id === 'pocao');
-  const nums = [numero('XP por hora', medida(c.xpHora), 'xp'), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'coins', 'ouro'), numero('Coins por hora', medida(c.coinsHora), 'porhora')];
+  const caminho = /^\/?[\w./-]+$/.test(c.pvp?.emblema ?? '') ? `/${c.pvp.emblema.replace(/^\//, '')}` : '';
+  const nums = [numero('Ranqueada', c.pvp?.liga ? `${c.pvp.liga}${c.pvp.pr ? ` · ${inteiro(Number(c.pvp.pr))}` : ''}` : 'sem liga', caminho || 'pvp', 'texto'), numero('Guilda', c.guilda?.nome || 'sem guilda', c.guilda?.brasao || 'guilda', 'texto'), numero('Gemas', c.gemas == null ? '?' : curto(c.gemas), 'gemas', 'gema'), numero('Diamantes', c.diamantes == null ? '?' : curto(c.diamantes), 'diamantes', 'diamante'),
+    numero('XP por hora', medida(c.xpHora), 'xp'), numero('Coins', c.coins == null ? '?' : curto(c.coins), 'coins', 'ouro'), numero('Coins por hora', medida(c.coinsHora), 'porhora')];
   if (pocao) nums.push(pocao.dura ? numero('Poções duram', tempo(pocao.dura), 'pocao') : numero('Poções', pocao.n, 'pocao'));
   n.append(el('dl', { className: 'numeros' }, ...nums));
   const barra = el('i');
@@ -164,7 +177,7 @@ function desenhar(e) {
   document.querySelector('.barra nav').hidden = !e.painel;
   $('fichas').hidden = e.painel;
   $('abrir').setAttribute('aria-expanded', String(e.painel));
-  $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Painel';
+  $('abrir-texto').textContent = e.painel ? 'Voltar ao jogo' : 'Abrir o Deck';
   $('atualizar').hidden = !e.updateReady;
   document.body.classList.toggle('vivo', e.painel && !e.escondido && e.animar !== false);
   document.body.classList.toggle('parado', e.animar === false);
@@ -200,7 +213,7 @@ function desenhar(e) {
   animar(e);
 }
 const entrada = () => uma($(`tela-${aba}`), 'entra');
-const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}`, dados: { site }, title: l.canal ? `${site}: ${l.canal}` : 'Abrir a live' }, el('b', { textContent: site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos)));
+const pontosNaBarra = (e) => Object.entries(e.lives ?? {}).filter(([, l]) => l.aberta).map(([site, l]) => el('button', { type: 'button', className: `pontos ${site.toLowerCase()}`, dados: { site }, title: l.canal ? `${site}: ${l.canal}` : 'Abrir a live' }, logoLive(site, 20), el('b', { textContent: l.canal ?? site }), l.pontos == null ? (l.logado === false ? 'entrar' : 'lendo') : inteiro(l.pontos)));
 
 function mudarAba(id) {
   if (id === aba) return;

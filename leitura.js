@@ -54,6 +54,27 @@ function coletar() {
       c.xpDica = d.querySelector('#tr-xp-txt')?.parentElement?.title ?? '';
       c.coins = texto(d, '#tr-gold');
       c.diamantes = texto(d, '#tr-diamantes');
+      c.gemas = texto(d, '#tr-gemas');
+      // O treinador como esta vestido agora. O jogo desenha quadro a quadro; aqui se guardam os quadros uma vez por roupa.
+      const tr = d.querySelector('#tr-retrato canvas'), bonecos = (globalThis.deckBonecos ??= new WeakMap());
+      if (tr) {
+        if (!bonecos.has(tr)) {
+          const quadros = [];
+          bonecos.set(tr, quadros);
+          let voltas = 0;
+          const tira = () => {
+            let q = '';
+            try { const p = tr.getContext('2d').getImageData(0, 0, tr.width, tr.height).data; if (p.some((v) => v)) q = tr.toDataURL(); } catch { /* fica sem figura */ }
+            if (q && q.length < 40_000 && !quadros.includes(q)) quadros.push(q);
+            if (++voltas > 400 || quadros.length >= 8 || (quadros.length > 1 && voltas > 20 && voltas % 20 === 0)) clearInterval(relogio);
+          };
+          const relogio = setInterval(tira, 110);
+          tira();
+        }
+        c.boneco = [...bonecos.get(tr)];
+      }
+      const guilda = d.querySelector('#tr-guild.tem-guild'), brasao = guilda?.querySelector('svg');
+      c.guilda = guilda ? { nome: guilda.title.split(' · ')[0], brasao: brasao ? `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(brasao))}` : '' } : null;
       c.hunt = texto(d, '#hud-hunt');
       c.vipAte = Number(d.querySelector('#tr-ativos .vip [data-ate]')?.dataset.ate) || 0;
       c.vip = !!d.querySelector('#tr-ativos .tr-ativo.vip');
@@ -103,7 +124,7 @@ function coletar() {
       }
       c.boostTexto = texto(d, '#tr-ativos .atrasados .tr-ativo-valor');
       const rank = d.querySelector('#tr-rank-box:not(.sem-rank)');
-      c.pvp = rank ? { liga: texto(rank, '#tr-rank-nome'), pr: texto(rank, '#tr-rank-pr').replace(/[^\d]/g, ''), relogio: texto(rank, '#tr-rank-decai:not(.hidden)').replace(/^\D+/, ''), urgente: !!rank.querySelector('#tr-rank-decai.urgente:not(.hidden)') } : null;
+      c.pvp = rank ? { liga: texto(rank, '#tr-rank-nome'), emblema: d.querySelector('#tr-rank-emblema:not(.hidden)')?.getAttribute('src') ?? '', pr: texto(rank, '#tr-rank-pr').replace(/[^\d]/g, ''), relogio: texto(rank, '#tr-rank-decai:not(.hidden)').replace(/^\D+/, ''), urgente: !!rank.querySelector('#tr-rank-decai.urgente:not(.hidden)') } : null;
       c.autos = [...d.querySelectorAll('#auto-corpo [data-am-abrir]')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('.am-vit-nome')?.textContent.trim() ?? '', ligada: e.dataset.luz === 'on' }));
       c.estoque = [...d.querySelectorAll('#auto-itens .am-tem')].map((e) => ({ id: e.dataset.amAbrir, nome: e.querySelector('small')?.textContent.trim() ?? '', n: e.querySelector('b')?.textContent.trim() ?? '' }));
       const faixa = d.querySelector('#evento-faixa:not(.hidden)');
@@ -122,7 +143,7 @@ class Ritmo {
 
   somar(c, agora, escolhida) {
     const nivel = inteiro(c.nivel), coins = inteiro(c.coins), xp = lerXp(c.xpDica, nivel);
-    const saida = { ...c, nivel, coins, xp, xpHora: null, coinsHora: null };
+    const saida = { ...c, nivel, coins, diamantes: inteiro(c.diamantes), gemas: inteiro(c.gemas), xp, xpHora: null, coinsHora: null };
     saida.boost = inteiro(/([\d.,]+)\s*$/.exec(c.boostTexto ?? '')?.[1]);
     saida.mult = multiplicador(nivel, saida.boost);
     const semNivel = (t) => t.replace(/\s*Nv\.?\s*[\d.]+.*$/s, '').replace(/\s*\+\d+\b/g, '').trim(), nivelDe = (p) => inteiro(p.nv.replace(/^\D+/, '')), notaDe = (p) => (p.nota ? Number(p.nota.replace(',', '.')) : null);

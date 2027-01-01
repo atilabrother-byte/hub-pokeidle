@@ -114,7 +114,7 @@ function abrirLives() {
   let lendoLives = false;
   setInterval(async () => { if (lendoLives) return; lendoLives = true; try { await lives.ler(contas, Date.now()); tellPanel(); } catch { /* le na proxima volta */ } finally { lendoLives = false; } }, LIVES_MS);
 }
-const acoesLive = { ligar: (site, canal) => lives.ligar(site, canal), desligar: (site) => lives.desligar(site), entrar: (site) => lives.entrar(site), recarregar: (site) => lives.recarregar(site) };
+const acoesLive = { ligar: (site, canal) => lives.ligar(site, canal), desligar: (site) => lives.desligar(site), entrar: (site) => lives.entrar(site), recarregar: (site) => lives.recarregar(site), inicio: (site) => lives.inicio(site) };
 ipcMain.handle('live', (event, acao, site, canal) => (fromPanel(event) && Object.hasOwn(acoesLive, acao) ? acoesLive[acao](site, canal) : { erro: 'Não permitido.' }));
 const irPara = (aba, dado) => { mostrarPainel(true); win.webContents.send('ir', aba, dado); };
 

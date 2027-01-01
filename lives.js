@@ -93,6 +93,7 @@ class Lives {
 
   desligar(site) { if (!SITES[site]) return {}; this.ajustes[site].ligada = false; this.guardar.gravar(this.ajustes); this.fechar(site); this.mudou(); return {}; }
   entrar(site) { if (SITES[site]) { this.ajustes[site].ligada = true; this.guardar.gravar(this.ajustes); this.abrir(site, SITES[site].entrar); this.mudou(); } return {}; }
+  inicio(site) { if (SITES[site]) { this.abrir(site, SITES[site].inicio); this.mudou(); } return {}; }
   recarregar(site) { if (this.telas.has(site)) this.abrir(site); return {}; }
 
   // O jogo mostra a lista oficial na janela de bonus; o Deck aprende com ela.
