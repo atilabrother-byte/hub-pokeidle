@@ -99,17 +99,15 @@ function grafico(titulo, nick, horas, campo, dias) {
 // Emblemas de liga do proprio jogo.
 const idLiga = (liga) => String(liga ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace('grao mestre', 'graomestre').trim().split(' ')[0];
 const emblema = (liga, px = 64) => { const n = ic(`/img/ranks/${idLiga(liga)}.webp`, px); n.classList.add('emblema'); return n; };
-function ligas(lista) {
-  if (!lista?.length) return [el('p', { className: 'suave', textContent: 'Aparece aqui quando uma conta tiver liga. O ranqueado abre no nível 150.' })];
-  const linhas = lista.map((p) => el('div', { className: 'liga', dados: { chave: p.nick } }, emblema(p.liga), el('div', {}, el('b', { textContent: p.liga }),
-    el('p', { className: 'suave', textContent: `${p.nick}: ${inteiro(p.pr)} pontos${p.mudou ? `, ${sinal(p.mudou)} em 24 h` : ''}` }),
-    ...(p.relogio ? [el('p', { className: p.urgente ? 'alerta' : 'suave', textContent: `Perde pontos em ${p.relogio}${p.urgente ? '. Jogue uma ranqueada.' : ''}` })] : []),
-    ...(p.naReta ? [el('p', { className: p.jogou ? 'suave' : 'alerta', textContent: p.jogou ? 'Ranqueada para o prêmio: já jogou.' : 'Falta uma ranqueada para o prêmio da semana.' })] : []))));
-  return [...linhas, el('p', { className: 'nota', textContent: `A semana fecha em ${tempo(lista[0].fim - Date.now())}, no sábado às 23h59 de Brasília.` })];
+// O que tem hora no PvP, de todas as contas: perder pontos parado, a ranqueada do premio e o fim da semana.
+function prazosPvp(lista) {
+  const aviso = (texto, urgente) => el('li', { className: urgente ? 'alerta' : '' }, ic(urgente ? 'fazer' : 'pvp', 20), el('span', { textContent: texto }));
+  return el('ul', { className: 'prazos' }, ...lista.flatMap((p) => [...(p.relogio ? [aviso(`${p.nick} perde pontos em ${p.relogio}.${p.urgente ? ' Jogue uma ranqueada.' : ''}`, p.urgente)] : []), ...(p.naReta ? [aviso(p.jogou ? `${p.nick} já jogou a ranqueada do prêmio.` : `Falta uma ranqueada da ${p.nick} para o prêmio da semana.`, !p.jogou)] : [])]),
+    aviso(`A semana fecha em ${tempo(lista[0].fim - Date.now())}, no sábado às 23h59 de Brasília.`));
 }
 
 // Trilha das ligas da conta com mais pontos. Os degraus tem a mesma largura; dentro de cada um, o avanco e proporcional.
-function trilha(p, degraus, conta) {
+function trilha(p, degraus, conta, todas) {
   const n = degraus.length, base = idLiga(p.liga);
   const naLiga = degraus.findIndex((d) => d.id === base), i = naLiga > 4 ? naLiga : degraus.slice(0, 5).findLastIndex((d) => p.pr >= d.pr);
   const prox = degraus[i + 1], dentro = prox ? Math.max(0, Math.min(0.96, (p.pr - degraus[i].pr) / Math.max(1, prox.pr - degraus[i].pr))) : 0;
@@ -119,7 +117,7 @@ function trilha(p, degraus, conta) {
   const passos = degraus.map((d, k) => { const s = el('li', { className: k < i ? 'passou' : k === i ? 'aqui' : '' }, ic(`/img/ranks/${d.id}.webp`, k === n - 1 ? 62 : 46), el('b', { textContent: d.nome }), el('small', { textContent: `${d.pr === 0 ? '0' : inteiro(d.pr)}${k > 4 && !d.atual ? ' ?' : ''}` })); return s; });
   const quando = ch.atual ? `O corte de ${inteiro(ch.pr)} foi lido na Tabela do jogo em ${dia(ch.em)}, às ${hora(ch.em)}.` : `O corte de ${inteiro(ch.pr)} é só uma referência ${ch.em ? 'da última semana lida' : 'de 01/01/2027'}. Abra a Tabela do PvP no jogo, na primeira página, e o Deck lê o certo.`;
   return [el('p', { className: 'trilha-frase' }, el('b', { textContent: p.nick }), base === 'challenger' ? ' já é Challenger.' : falta > 0 ? ` está em ${p.liga}. Faltam cerca de ${inteiro(falta)} pontos para o Challenger.` : ` está em ${p.liga} e já tem pontos perto do corte do Challenger.`),
-    el('div', { className: 'trilha' }, eu, barra, el('ol', {}, ...passos)), el('p', { className: 'suave', textContent: `${quando} São 100 vagas, e a tabela zera todo sábado às 23h59.` })];
+    el('div', { className: 'trilha' }, eu, barra, el('ol', {}, ...passos)), prazosPvp(todas), el('p', { className: 'suave', textContent: `${quando} São 100 vagas.` })];
 }
 
 const dataHora = (t) => { const d = new Date(t), hoje = d.toDateString() === new Date().toDateString(); return `${hoje ? 'hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
@@ -228,10 +226,9 @@ function desenhar(e) {
   const soma = (campo) => jogando.some((c) => c[campo] != null) ? jogando.reduce((t, c) => t + (c[campo] ?? 0), 0) : null;
   $('resumo').textContent = contas.length ? `Somando tudo: Coins ${curto(contas.reduce((t, c) => t + (c.coins ?? 0), 0))}${soma('xpHora') == null ? '' : `, XP por hora ${curto(soma('xpHora'))}`}` : '';
   if (!document.querySelector('.meta-campo')) trocar($('contas'), contas.map(cartao)); // nao apaga o que ele esta digitando
-  trocar($('ligas'), ligas(e.pvp));
   const topo = [...(e.pvp ?? [])].sort((a, b) => b.pr - a.pr)[0];
   $('caminho').hidden = !topo || !e.escada;
-  if (topo && e.escada) trocar($('trilha'), trilha(topo, e.escada, contas.find((c) => c.nick === topo.nick)));
+  if (topo && e.escada) trocar($('trilha'), trilha(topo, e.escada, contas.find((c) => c.nick === topo.nick), e.pvp));
   trocar($('horarios'), (e.agenda ?? []).slice(0, 6).map(horario));
   trocar($('do-dia'), tarefas(contas, e.marcas));
   $('novidades').hidden = !e.novidades;
